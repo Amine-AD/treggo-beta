@@ -5,12 +5,12 @@ import env from '@/env'
 
 // Token expiration times (in seconds)
 const ACCESS_TOKEN_EXPIRES_IN =
-  env.NODE_ENV === 'development'
+  env.NODE_ENV !== 'development'
     ? 60 // 60 seconds for testing
     : 15 * 60 // 15 minutes for production
 
 const REFRESH_TOKEN_EXPIRES_IN =
-  env.NODE_ENV === 'development'
+  env.NODE_ENV !== 'development'
     ? 3 * 60 // 2 minutes for testing
     : 7 * 24 * 60 * 60 // 7 days for production
 

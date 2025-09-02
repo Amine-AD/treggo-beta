@@ -1,17 +1,18 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import {
   insertCustomerSchema,
   selectCustomerSchema,
   updateCustomerSchema,
 } from '@/db/schema/customers'
-import { notFoundSchema } from '@/lib/constants'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware from '@/middlewares/auth.middleware'
 
 export const list = createRoute({
   tags: ['Customers'],
@@ -23,19 +24,23 @@ export const list = createRoute({
       z.object({
         data: z.array(selectCustomerSchema),
       }),
-      'The customer list'
+      DESCRIPTIONS.CUSTOMER.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      z.object({ message: z.string() }),
-      'Bad request error'
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -46,21 +51,29 @@ export const create = createRoute({
   path: '/customers',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(insertCustomerSchema, 'Create new customer'),
+    body: jsonContentRequired(insertCustomerSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, 'The created customer'),
+    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, DESCRIPTIONS.CUSTOMER.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertCustomerSchema),
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.CUSTOMER.ALREADY_EXISTS
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -74,19 +87,26 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, 'The customer details'),
+    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, DESCRIPTIONS.CUSTOMER.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.CUSTOMER.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Customer not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.NOT_FOUND, false),
+      DESCRIPTIONS.CUSTOMER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -98,22 +118,33 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateCustomerSchema, 'Update a customer'),
+    body: jsonContentRequired(updateCustomerSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, 'The updated customer'),
+    [HttpStatusCodes.OK]: jsonContent(selectCustomerSchema, DESCRIPTIONS.CUSTOMER.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateCustomerSchema), createErrorSchema(IdParamsSchema)],
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Customer not found'),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.CUSTOMER.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.NOT_FOUND, false),
+      DESCRIPTIONS.CUSTOMER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -127,21 +158,29 @@ export const remove = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.NO_CONTENT]: {
-      description: 'Deleted a customer',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.DELETE_SUCCESS, true),
+      DESCRIPTIONS.CUSTOMER.DELETE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.CUSTOMER.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Customer not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CUSTOMER.NOT_FOUND, false),
+      DESCRIPTIONS.CUSTOMER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })

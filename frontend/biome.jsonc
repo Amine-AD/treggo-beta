@@ -1,12 +1,84 @@
 {
-  // "extends": ["../biome.jsonc"]
   "root": false,
   "extends": "//",
-  "formatter": {
-    "indentStyle": "tab",
-    "lineWidth": 80
+  "files": {
+    "includes": ["src/**/*.ts", "src/**/*.tsx"]
   },
   "linter": {
-    "enabled": true
+    "enabled": true,
+    "domains": {
+      "react": "recommended"
+    },
+    "rules": {
+      "performance": {
+        "noNamespaceImport": "off"
+      },
+      "nursery": {
+        "noNestedComponentDefinitions": "error",
+        "useUniqueElementIds": "error"
+      },
+      "correctness": {
+        "noChildrenProp": "error",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "useHookAtTopLevel": "error",
+        "useJsxKeyInIterable": "error",
+        "noRenderReturnValue": "error",
+        "useExhaustiveDependencies": "warn"
+      },
+      "suspicious": {
+        "noDocumentCookie": "off",
+        "noArrayIndexKey": "warn",
+        "noCommentText": "error",
+        "noExplicitAny": "warn",
+        "noImplicitAnyLet": "warn",
+        "noDuplicateAtImportRules": "error",
+        "noConsole": {
+          "level": "error",
+          "options": {
+            "allow": ["error", "info", "warn"]
+          }
+        }
+      },
+      "style": {
+        "useSelfClosingElements": "error",
+        "useFragmentSyntax": "error",
+        "useImportType": "off",
+        "noNegationElse": "off",
+        "useBlockStatements": "off",
+        "noNonNullAssertion": "off"
+      },
+      "a11y": {
+        "noAccessKey": "error",
+        "noAriaUnsupportedElements": "error",
+        "noAutofocus": "error",
+        "noDistractingElements": "error",
+        "noHeaderScope": "error",
+        "noPositiveTabindex": "error",
+        "noRedundantAlt": "error",
+        "noRedundantRoles": "error",
+        "useAltText": "error",
+        "useAnchorContent": "error",
+        "useButtonType": "error",
+        "useKeyWithClickEvents": "error",
+        "useKeyWithMouseEvents": "error",
+        "useValidAnchor": "error"
+      }
+    }
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100,
+    "bracketSpacing": true,
+    "attributePosition": "auto"
+  },
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "asNeeded",
+      "semicolons": "asNeeded",
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "single"
+    }
   }
 }

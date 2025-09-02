@@ -1,31 +1,49 @@
 import { relations } from 'drizzle-orm'
-import { integer, sqliteTable } from 'drizzle-orm/sqlite-core'
+import { index, integer, sqliteTable, unique } from 'drizzle-orm/sqlite-core'
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod'
-
+import { users } from '@/db/schema/users'
 import { products } from './products'
 import { warehouses } from './warehouses'
 
-export const inventories = sqliteTable('inventories', {
-  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-  productId: integer('productId')
-    .references(() => products.id, {
-      onDelete: 'cascade',
-    })
-    .notNull(),
-  warehouseId: integer('warehouse_id')
-    .references(() => warehouses.id, {
-      onDelete: 'cascade',
-    })
-    .notNull(),
-  quantityInStock: integer('quantity_in_stock').notNull(),
-  lowStockThreshold: integer('low_stock_threshold').default(10),
-  createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
-  updatedAt: integer('updated_at', { mode: 'timestamp' })
-    .$defaultFn(() => new Date())
-    .$onUpdate(() => new Date()),
-})
+export const inventories = sqliteTable(
+  'inventories',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+    productId: integer('productId')
+      .references(() => products.id, {
+        onDelete: 'cascade',
+      })
+      .notNull(),
+    warehouseId: integer('warehouse_id')
+      .references(() => warehouses.id, {
+        onDelete: 'cascade',
+      })
+      .notNull(),
+    quantityInStock: integer('quantity_in_stock').notNull(),
+    lowStockThreshold: integer('low_stock_threshold').default(10),
+    createdBy: integer('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    // Unique per productId and warehouseId
+    unique('inventories_product_id_warehouse_id_uq').on(t.productId, t.warehouseId),
+    // Helpful indexes
+    index('inventories_product_id_idx').on(t.productId),
+    index('inventories_warehouse_id_idx').on(t.warehouseId),
+    index('inventories_created_by_idx').on(t.createdBy),
+  ]
+)
 
 export const inventoriesRelations = relations(inventories, ({ one }) => ({
+  createdBy: one(users, {
+    fields: [inventories.createdBy],
+    references: [users.id],
+  }),
   product: one(products, {
     fields: [inventories.productId],
     references: [products.id],
@@ -61,4 +79,8 @@ export const insertInventorySchema = createInsertSchema(inventories, {
   updatedAt: true,
 })
 
-export const updateInventorySchema = createUpdateSchema(inventories)
+export const updateInventorySchema = createUpdateSchema(inventories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+})

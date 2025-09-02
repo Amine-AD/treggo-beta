@@ -1,34 +1,19 @@
-import { OpenAPIHono } from '@hono/zod-openapi'
-
 import { notFound, onError } from '@/middlewares'
-
-import { UNPROCESSABLE_ENTITY } from './http-status-codes'
-import type { AppBindings, AppOpenAPI } from './types'
-
-export function createRouter() {
-  return new OpenAPIHono<AppBindings>({
-    strict: false,
-    defaultHook: (result, c) => {
-      console.error('result', result)
-      if (!result.success) {
-        return c.json(
-          {
-            success: result.success,
-            error: {
-              issues: result.error.issues,
-              name: result.error.name,
-            },
-          },
-          UNPROCESSABLE_ENTITY
-        )
-      }
-    },
-  })
-}
+import { createRouter } from './create-router'
+import type { AppOpenAPI } from './types'
 
 export default function createApp() {
   const app = createRouter()
-  //   app.use(requestId()).use(serveEmojiFavicon('📝')).use(pinoLogger())
+  // .use('*', (c, next) => {
+  //   if (c.req.path.startsWith(BASE_PATH)) {
+  //     return next()
+  //   }
+  //   // SPA redirect to /index.html
+  //   const requestUrl = new URL(c.req.raw.url)
+  //   return c.env.ASSETS.fetch(new URL('/index.html', requestUrl.origin))
+  // })
+
+  // app.use(requestId()).use(serveEmojiFavicon('📝')).use(pinoLogger())
 
   app.notFound(notFound)
   app.onError(onError)

@@ -1,5 +1,4 @@
-import { createRouter } from '@/lib/create-app'
-
+import { createRouter } from '@/lib/create-router'
 import * as handlers from './customers.handlers'
 import * as routes from './customers.routes'
 

@@ -3,11 +3,11 @@ import type { Context, Next } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
 import { jwt, verify } from 'hono/jwt'
 import type { z } from 'zod'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
 import db from '@/db'
 import { users } from '@/db/schema'
 import type { selectUserSchema } from '@/db/schema/users'
 import env from '@/env'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
 
 // Use your existing Drizzle schema for type safety
 export type User = z.infer<typeof selectUserSchema>

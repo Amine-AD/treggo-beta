@@ -1,10 +1,12 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import { loginSchema, selectUserSchema } from '@/db/schema/users'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import jsonContent from '@/lib/json-content'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware, refreshTokenMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware, { refreshTokenMiddleware } from '@/middlewares/auth.middleware'
 
 // Get current user route
 export const getCurrentUser = createRoute({
@@ -19,23 +21,23 @@ export const getCurrentUser = createRoute({
       z.object({
         data: selectUserSchema,
       }),
-      'Successfully retrieved current user information'
+      DESCRIPTIONS.AUTH.USER_RETRIEVED
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      z.object({ message: z.string() }),
-      'User account is disabled or lacks required permissions'
+      createMessageObjectSchema(MESSAGES.AUTH.ACCOUNT_DENIED, false),
+      DESCRIPTIONS.AUTH.ACCOUNT_DENIED
     ),
     [HttpStatusCodes.NOT_FOUND]: jsonContent(
-      z.object({ message: z.string() }),
-      'User account no longer exists or has been deleted'
+      createMessageObjectSchema(MESSAGES.AUTH.USER_NOT_FOUND, false),
+      DESCRIPTIONS.AUTH.USER_NOT_FOUND
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error occurred while fetching user data'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -48,32 +50,32 @@ export const login = createRoute({
   summary: 'User login',
   description: 'Logs in a user to the application',
   request: {
-    body: jsonContentRequired(
-      loginSchema,
-      'User login credentials including email/username and password'
-    ),
+    body: jsonContentRequired(loginSchema, DESCRIPTIONS.AUTH.LOGIN_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(z.object({ message: z.string() }), 'Login successful'),
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.LOGIN_SUCCESS, true),
+      DESCRIPTIONS.AUTH.LOGIN_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(loginSchema),
-      'Request validation failed - check field formats and requirements'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      z.object({ message: z.string() }),
-      'User account has been deactivated'
+      createMessageObjectSchema(MESSAGES.AUTH.ACCOUNT_DENIED, false),
+      DESCRIPTIONS.AUTH.ACCOUNT_DENIED
     ),
     // [HttpStatusCodes.TOO_MANY_REQUESTS]: jsonContent(
     //   z.object({ message: z.string() }),
     //   'Too many login attempts from this IP - please try again later',
     // ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.INVALID_CREDENTIALS, false),
+      DESCRIPTIONS.AUTH.INVALID_CREDENTIALS
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error occurred during authentication process'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -85,13 +87,15 @@ export const logout = createRoute({
   path: '/auth/logout',
   summary: 'User logout',
   description: 'Logs out a user from the application',
+  middleware: [...authMiddleware],
   responses: {
-    [HttpStatusCodes.OK]: {
-      description: 'Logout successful',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.LOGOUT_SUCCESS, true),
+      DESCRIPTIONS.AUTH.LOGOUT_SUCCESS
+    ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error occurred during logout process'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -105,24 +109,25 @@ export const refreshTokenFn = createRoute({
   description: 'Generates a new access token using a valid refresh token',
   middleware: [refreshTokenMiddleware],
   responses: {
-    [HttpStatusCodes.OK]: {
-      description: 'Token refresh successful',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.TOKEN_REFRESH_SUCCESS, true),
+      DESCRIPTIONS.AUTH.TOKEN_REFRESH_SUCCESS
+    ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createErrorSchema(z.object({ message: z.string() })),
-      'User session has been terminated or account is no longer active'
+      createMessageObjectSchema(MESSAGES.AUTH.ACCOUNT_DENIED, false),
+      DESCRIPTIONS.AUTH.ACCOUNT_DENIED
     ),
     // [HttpStatusCodes.TOO_MANY_REQUESTS]: jsonContent(
     //   z.object({ message: z.string() }),
     //   'Too many token refresh requests - please wait before trying again',
     // ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error occurred during token refresh process'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })

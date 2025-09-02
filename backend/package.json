@@ -2,6 +2,10 @@
   "name": "backend",
   "version": "1.0.0",
   "type": "module",
+  "exports": {
+    "./src/db/schema/*": "./src/db/schema/*.js",
+    "./src/db/schema/*.ts": "./src/db/schema/*.ts"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
@@ -25,12 +29,13 @@
     "zod": "^4.0.5"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250816.0",
+    "@types/bcrypt": "^5.0.2",
     "@types/node": "^20.11.17",
     "drizzle-kit": "^0.31.4",
     "drizzle-seed": "^0.3.1",
     "tsx": "^4.7.1",
     "typescript": "^5.8.3",
-    "@types/bcrypt": "^5.0.2",
     "vitest": "^3.2.4"
   }
 }

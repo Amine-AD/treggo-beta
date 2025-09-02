@@ -1,16 +1,17 @@
 import bcrypt from 'bcrypt'
 import { eq, or } from 'drizzle-orm'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { MESSAGES } from '@/constants/messages-descriptions'
 import db from '@/db'
 import { users } from '@/db/schema'
 import { clearAuthCookies, generateTokens, setAuthCookies } from '@/lib/auth'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
 import type { AppRouteHandler } from '@/lib/types'
 import type { GetCurrentUserRoute, LoginRoute, LogoutRoute, RefreshTokenRoute } from './auth.routes'
 
 // Get current user handler
 export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) => {
   try {
-    const payload = c.get('jwtPayload')
+    const payload = c.get('jwtPayload') as { userId: number; exp: number; iat: number }
 
     const user = await db.query.users.findFirst({
       where: eq(users.id, payload.userId),
@@ -22,7 +23,8 @@ export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) =>
       clearAuthCookies(c)
       return c.json(
         {
-          message: 'User account no longer exists. Please contact support if this is unexpected.',
+          message: MESSAGES.AUTH.USER_NOT_FOUND,
+          success: false,
         },
         HttpStatusCodes.NOT_FOUND
       )
@@ -34,7 +36,8 @@ export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) =>
       clearAuthCookies(c)
       return c.json(
         {
-          message: 'Your account has been deactivated. Please contact support for assistance.',
+          message: MESSAGES.AUTH.ACCOUNT_DENIED,
+          success: false,
         },
         HttpStatusCodes.FORBIDDEN
       )
@@ -44,11 +47,11 @@ export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) =>
 
     return c.json({ data: userWithoutPassword }, HttpStatusCodes.OK)
   } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    console.error('Unexpected error during fetching current user:', error)
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -69,7 +72,8 @@ export const login: AppRouteHandler<LoginRoute> = async (c) => {
     if (!user) {
       return c.json(
         {
-          message: 'Invalid email/phone or password. Please check your credentials.',
+          message: MESSAGES.AUTH.INVALID_CREDENTIALS,
+          success: false,
         },
         HttpStatusCodes.UNAUTHORIZED
       )
@@ -81,7 +85,8 @@ export const login: AppRouteHandler<LoginRoute> = async (c) => {
     if (!isPasswordValid) {
       return c.json(
         {
-          message: 'Invalid email/phone or password. Please check your credentials.',
+          message: MESSAGES.AUTH.INVALID_CREDENTIALS,
+          success: false,
         },
         HttpStatusCodes.UNAUTHORIZED
       )
@@ -90,7 +95,8 @@ export const login: AppRouteHandler<LoginRoute> = async (c) => {
     if (!user.isActive) {
       return c.json(
         {
-          message: 'Your account has been deactivated. Please contact support for assistance.',
+          message: MESSAGES.AUTH.ACCOUNT_DENIED,
+          success: false,
         },
         HttpStatusCodes.FORBIDDEN
       )
@@ -105,13 +111,19 @@ export const login: AppRouteHandler<LoginRoute> = async (c) => {
     // Set HTTP-only cookies for tokens
     setAuthCookies(c, { accessToken, refreshToken })
 
-    return c.json({ message: 'Login successful' }, HttpStatusCodes.OK)
-  } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.AUTH.LOGIN_SUCCESS,
+        success: true,
+      },
+      HttpStatusCodes.OK
+    )
+  } catch (error) {
+    console.error('Unexpected error during login:', error)
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -123,13 +135,20 @@ export const logout: AppRouteHandler<LogoutRoute> = (c) => {
   try {
     clearAuthCookies(c)
 
-    return c.json({ message: 'Logout successful' }, HttpStatusCodes.OK)
-  } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.AUTH.LOGOUT_SUCCESS,
+        success: true,
+      },
+      HttpStatusCodes.OK
+    )
+  } catch (error) {
+    // Catch any unexpected errors
+    console.error('Unexpected error during logout:', error)
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -138,32 +157,59 @@ export const logout: AppRouteHandler<LogoutRoute> = (c) => {
 
 // Refresh token handler
 export const refreshTokenFn: AppRouteHandler<RefreshTokenRoute> = async (c) => {
-  const payload = c.get('jwtPayload')
+  try {
+    const payload = c.get('jwtPayload') as { userId: number; exp: number; iat: number }
 
-  if (!payload?.userId) {
-    clearAuthCookies(c)
-    return c.json({ message: 'Invalid or expired refresh token' }, HttpStatusCodes.UNAUTHORIZED)
+    if (!payload?.userId) {
+      clearAuthCookies(c)
+      return c.json(
+        {
+          message: MESSAGES.AUTH.UNAUTHORIZED,
+          success: false,
+        },
+        HttpStatusCodes.UNAUTHORIZED
+      )
+    }
+
+    // Get user
+    const user = await db.query.users.findFirst({
+      where: eq(users.id, payload.userId),
+    })
+
+    if (!user?.isActive) {
+      // Clear cookies
+      clearAuthCookies(c)
+
+      return c.json(
+        { message: MESSAGES.AUTH.UNAUTHORIZED, success: false },
+        HttpStatusCodes.UNAUTHORIZED
+      )
+    }
+
+    // Generate new tokens
+    const { accessToken, refreshToken } = await generateTokens(user.id)
+
+    // Set HTTP-only cookies for tokens
+    setAuthCookies(c, { accessToken, refreshToken })
+
+    return c.json(
+      {
+        message: MESSAGES.AUTH.TOKEN_REFRESH_SUCCESS,
+        success: true,
+      },
+      HttpStatusCodes.OK
+    )
+  } catch (error) {
+    // Catch any unexpected errors
+    console.error('Unexpected error during refresh token:', error)
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
+      },
+      HttpStatusCodes.INTERNAL_SERVER_ERROR
+    )
   }
-
-  // Get user
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, payload.userId),
-  })
-
-  if (!user?.isActive) {
-    // Clear cookies
-    clearAuthCookies(c)
-
-    return c.json({ message: 'Invalid or expired refresh token' }, HttpStatusCodes.UNAUTHORIZED)
-  }
-
-  // Generate new tokens
-  const { accessToken, refreshToken } = await generateTokens(user.id)
-
-  // Set HTTP-only cookies for tokens
-  setAuthCookies(c, { accessToken, refreshToken })
-
-  return c.json({ message: 'Token refreshed successfully' }, HttpStatusCodes.OK)
 }
 
 // // Change password handler

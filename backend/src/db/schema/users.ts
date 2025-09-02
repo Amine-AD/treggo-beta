@@ -1,22 +1,23 @@
 import { relations } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { type AnySQLiteColumn, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod'
 import { z } from 'zod'
-
+import { categories } from '@/db/schema/categories'
+import { customers } from '@/db/schema/customers'
+// import { inventories } from '@/db/schema/inventories'
+import { products } from '@/db/schema/products'
+// import { warehouses } from '@/db/schema/warehouses'
 import { orders } from './orders'
 
 // User roles enum for type safety
 export const USER_ROLES = {
-  SUPER_ADMIN: 'super_admin',
-  ADMIN: 'admin',
-  SALES_AGENT: 'sales_agent',
-  DELIVERY_STAFF: 'delivery_staff',
+  ORG_OWNER: 'org_owner',
+  ORG_ADMIN: 'org_admin',
+  ORG_SALE: 'org_sale',
+  ORG_DELIVERY: 'org_delivery',
 } as const
 
 export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES]
-
-// Extract enum values for Drizzle schema
-const userRoleValues = Object.values(USER_ROLES) as [string, ...string[]]
 
 // Users table - simplified
 export const users = sqliteTable(
@@ -26,7 +27,6 @@ export const users = sqliteTable(
     name: text('name').notNull(),
     email: text('email').unique(),
     phoneNumber: text('phone_number').unique(),
-    role: text('role', { enum: userRoleValues }).notNull(),
 
     // Authentication
     password: text('password').notNull(),
@@ -36,8 +36,16 @@ export const users = sqliteTable(
     isActive: integer('is_active', { mode: 'boolean' }).default(true).notNull(),
 
     // Tracking
-    createdBy: integer('created_by'),
+    createdBy: integer('created_by').references((): AnySQLiteColumn => users.id),
     lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
+
+    // Role && Permissions
+    role: text('role', {
+      enum: Object.values(USER_ROLES) as [UserRole, ...UserRole[]],
+    }).default(USER_ROLES.ORG_ADMIN),
+    permissions: text('permissions', { mode: 'json' }).notNull().$type<string[]>(),
+
+    isOwner: integer('is_owner', { mode: 'boolean' }).default(false).notNull(),
 
     // Timestamps
     createdAt: integer('created_at', { mode: 'timestamp' })
@@ -49,8 +57,9 @@ export const users = sqliteTable(
       .notNull(),
   },
   (table) => [
-    index('users_email_idx').on(table.email),
-    index('users_phone_idx').on(table.phoneNumber),
+    // Helpful indexes
+    index('users_role_idx').on(table.role),
+    index('users_created_by_idx').on(table.createdBy),
   ]
 )
 
@@ -72,8 +81,18 @@ export const passwordResetTokens = sqliteTable(
 )
 
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
+  createdBy: one(users, {
+    fields: [users.createdBy],
+    references: [users.id],
+    relationName: 'createdBy',
+  }),
   passwordResetTokens: many(passwordResetTokens),
+  // warehouses: many(warehouses),
+  categories: many(categories),
+  customers: many(customers),
+  products: many(products),
+  // inventories: many(inventories),
   orders: many(orders),
 }))
 
@@ -92,57 +111,19 @@ export const selectUserSchema = createSelectSchema(users).omit({
 const emailRegex = /^\S+@\S+\.\S+$/
 const moroccanPhoneRegex = /^06\d{8}$/
 
-// Login schema
 export const loginSchema = z.object({
-  identifier: z.string().check((ctx) => {
-    if (ctx.value.length === 0) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['identifier'],
-        message: 'Identifier is required',
-        input: ctx.value,
-      })
-      return
-    }
-
-    if (!(emailRegex.test(ctx.value) || moroccanPhoneRegex.test(ctx.value))) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['identifier'],
-        message: 'Identifier must be a valid email address or phone number',
-        input: ctx.value,
-      })
-      return
-    }
-  }),
-  password: z.string().check((ctx) => {
-    if (ctx.value.length === 0) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['password'],
-        message: 'Password is required',
-        input: ctx.value,
-      })
-    }
-
-    if (ctx.value.length < 8) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['password'],
-        message: 'Password must be at least 8 characters long',
-        input: ctx.value,
-      })
-    }
-
-    if (ctx.value.length > 64) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['password'],
-        message: 'Password must be at most 64 characters long',
-        input: ctx.value,
-      })
-    }
-  }),
+  identifier: z
+    .string()
+    .min(1, 'Identifier is required')
+    .refine(
+      (value) => emailRegex.test(value) || moroccanPhoneRegex.test(value),
+      'Identifier must be a valid email address or phone number'
+    ),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .min(8, 'Password must be at least 8 characters long')
+    .max(64, 'Password must be at most 64 characters long'),
 })
 
 // User creation schema
@@ -151,14 +132,12 @@ export const createUserSchema = createInsertSchema(users, {
   email: (schema) => schema.regex(emailRegex, 'Invalid email address').optional(),
   phoneNumber: (schema) =>
     schema.regex(moroccanPhoneRegex, 'Phone number must be a valid Moroccan number').optional(),
-  role: (schema) =>
-    schema.refine(
-      (val) => Object.values(USER_ROLES).includes(val as UserRole),
-      "Invalid user role'"
-    ),
 })
   .omit({
     id: true,
+    isOwner: true,
+    role: true,
+    permissions: true,
     password: true,
     isPasswordTemp: true,
     lastLoginAt: true,
@@ -166,8 +145,16 @@ export const createUserSchema = createInsertSchema(users, {
     createdAt: true,
     updatedAt: true,
   })
+  .extend({
+    // Add your custom role validation
+    role: z.string().refine((val) => Object.values(USER_ROLES).includes(val as UserRole), {
+      message: 'Invalid user role',
+    }),
+  })
   .check((ctx) => {
-    const { email, phoneNumber, role, createdBy } = ctx.value
+    const { email, phoneNumber, createdBy } = ctx.value
+    const role = ctx.value.role as (typeof USER_ROLES)[keyof typeof USER_ROLES]
+
     if (!(email || phoneNumber)) {
       ctx.issues.push({
         code: 'custom',
@@ -177,18 +164,50 @@ export const createUserSchema = createInsertSchema(users, {
       })
     }
 
-    if (role !== 'super_admin' && (createdBy === undefined || createdBy === null)) {
+    if (role !== USER_ROLES.ORG_OWNER && (createdBy === undefined || createdBy === null)) {
       ctx.issues.push({
         code: 'custom',
         path: ['createdBy'],
-        message: 'createdBy is required for non-super admin users',
+        message: 'createdBy is required',
         input: ctx.value,
       })
     }
   })
 
-// User creation schema
-export const updateUserSchema = createUpdateSchema(users)
+// User update schema
+export const updateUserSchema = createUpdateSchema(users).omit({
+  id: true,
+  isOwner: true,
+  role: true,
+  permissions: true,
+  password: true,
+  isPasswordTemp: true,
+  isActive: true,
+  lastLoginAt: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+// User update role schema
+export const updateUserStateSchema = createUpdateSchema(users)
+  .pick({
+    isActive: true,
+  })
+  .required()
+
+// User update role schema
+export const updateUserRoleSchema = createUpdateSchema(users)
+  .pick({
+    role: true,
+  })
+  .required()
+
+// User update permissions schema
+export const updateUserPermissionsSchema = createUpdateSchema(users)
+  .pick({
+    permissions: true,
+  })
+  .required()
 
 // // Password change schema - using createInsertSchema
 // export const rawPasswordSchema = createInsertSchema(users)

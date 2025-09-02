@@ -1,10 +1,11 @@
 import { Scalar } from '@scalar/hono-api-reference'
 
 import packageJSON from '../../package.json' with { type: 'json' }
+
 import type { AppOpenAPI } from './types'
 
 export default function configureOpenAPI(app: AppOpenAPI) {
-  app.doc('/doc', {
+  app.doc('/developers/doc', {
     openapi: '3.0.0',
     info: {
       version: packageJSON.version,
@@ -13,15 +14,27 @@ export default function configureOpenAPI(app: AppOpenAPI) {
   })
 
   app.get(
-    '/api/reference',
+    '/developers/reference',
     Scalar({
       theme: 'kepler',
-      //   layout: 'classic',
       defaultHttpClient: {
         targetKey: 'js',
         clientKey: 'fetch',
       },
-      sources: [{ url: '/doc', title: 'Api' }],
+      sources: [{ url: '/developers/doc', title: 'Api' }],
+    })
+  )
+
+  // Additional developer resources
+  app.get('/developers', (c) => c.redirect('/developers/reference'))
+
+  app.get('/developers/status', (c) =>
+    c.json({
+      api: 'online',
+      version: packageJSON.version,
+      uptime: process.uptime?.() || 'unknown',
+      documentation: '/developers/reference',
+      spec: '/developers/doc',
     })
   )
 }

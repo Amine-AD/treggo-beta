@@ -1,13 +1,14 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import { insertOrderSchema, selectOrderSchema, updateOrderSchema } from '@/db/schema/orders'
-import { notFoundSchema } from '@/lib/constants'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware from '@/middlewares/auth.middleware'
 
 export const list = createRoute({
   tags: ['Orders'],
@@ -19,19 +20,23 @@ export const list = createRoute({
       z.object({
         data: z.array(selectOrderSchema),
       }),
-      'The order list'
+      DESCRIPTIONS.ORDER.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      z.object({ message: z.string() }),
-      'Bad request error'
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -42,21 +47,29 @@ export const create = createRoute({
   path: '/orders',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(insertOrderSchema, 'Create new order'),
+    body: jsonContentRequired(insertOrderSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, 'The created order'),
+    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertOrderSchema),
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.ORDER.ALREADY_EXISTS
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -70,19 +83,26 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, 'The order details'),
+    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
       'Invalid id error'
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Order not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.NOT_FOUND, false),
+      DESCRIPTIONS.ORDER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -94,22 +114,33 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateOrderSchema, 'Update an order'),
+    body: jsonContentRequired(updateOrderSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, 'The updated order'),
+    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateOrderSchema), createErrorSchema(IdParamsSchema)],
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Order not found'),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.ORDER.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.NOT_FOUND, false),
+      DESCRIPTIONS.ORDER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -123,21 +154,29 @@ export const remove = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.NO_CONTENT]: {
-      description: 'Deleted a order',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.DELETE_SUCCESS, true),
+      DESCRIPTIONS.ORDER.DELETE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.ORDER.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Order not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.NOT_FOUND, false),
+      DESCRIPTIONS.ORDER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })

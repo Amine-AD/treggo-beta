@@ -10,6 +10,12 @@
     "source.suppressRule.inline.biome": "never",
     "source.suppressRule.topLevel.biome": "never"
   },
+
+  "typescript.suggest.completeFunctionCalls": true,
+  "typescript.suggest.includeAutomaticOptionalChainCompletions": true,
+  "editor.suggestSelection": "first",
+  "editor.suggest.insertMode": "insert",
+
   "[typescript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
@@ -24,5 +30,11 @@
   },
   "[typescriptreact]": {
     "editor.defaultFormatter": "biomejs.biome"
-  }
+  },
+  "typescript.preferences.importModuleSpecifier": "non-relative",
+  "typescript.preferences.includePackageJsonAutoImports": "on",
+  "typescript.suggest.autoImports": true,
+  "typescript.suggest.paths": true,
+  "typescript.updateImportsOnFileMove.enabled": "always",
+  "typescript.workspaceSymbols.scope": "allOpenProjects"
 }

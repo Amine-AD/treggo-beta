@@ -1,6 +1,5 @@
 export { categories, categoriesRelations } from './categories'
 export { customers, customersRelations } from './customers'
-export { inventories, inventoriesRelations } from './inventories'
 export {
   orderItems,
   orderItemsRelations,
@@ -14,4 +13,5 @@ export {
   users,
   usersRelations,
 } from './users'
-export { warehouses, warehousesRelations } from './warehouses'
+// export { inventories, inventoriesRelations } from './inventories'
+// export { warehouses, warehousesRelations } from './warehouses'

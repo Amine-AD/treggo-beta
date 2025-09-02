@@ -1,13 +1,14 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import { insertProductSchema, selectProductSchema, updateProductSchema } from '@/db/schema/products'
-import { notFoundSchema } from '@/lib/constants'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware from '@/middlewares/auth.middleware'
 
 export const list = createRoute({
   tags: ['Products'],
@@ -19,19 +20,23 @@ export const list = createRoute({
       z.object({
         data: z.array(selectProductSchema),
       }),
-      'The product list'
+      DESCRIPTIONS.PRODUCT.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      z.object({ message: z.string() }),
-      'Bad request error'
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -42,21 +47,29 @@ export const create = createRoute({
   path: '/products',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(insertProductSchema, 'Create new product'),
+    body: jsonContentRequired(insertProductSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, 'The created product'),
+    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertProductSchema),
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.ALREADY_EXISTS, false),
+      DESCRIPTIONS.PRODUCT.ALREADY_EXISTS
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -70,19 +83,26 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, 'The product details'),
+    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.PRODUCT.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Product not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.NOT_FOUND, false),
+      DESCRIPTIONS.PRODUCT.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -94,22 +114,33 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateProductSchema, 'Update a product'),
+    body: jsonContentRequired(updateProductSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, 'The updated product'),
+    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateProductSchema), createErrorSchema(IdParamsSchema)],
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Product not found'),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.ALREADY_EXISTS, false),
+      DESCRIPTIONS.PRODUCT.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.NOT_FOUND, false),
+      DESCRIPTIONS.PRODUCT.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -123,21 +154,29 @@ export const remove = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.NO_CONTENT]: {
-      description: 'Deleted a product',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.DELETE_SUCCESS, true),
+      DESCRIPTIONS.PRODUCT.DELETE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.PRODUCT.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Product not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.NOT_FOUND, false),
+      DESCRIPTIONS.PRODUCT.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })

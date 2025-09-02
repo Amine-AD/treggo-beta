@@ -1,9 +1,13 @@
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, like, type SQL } from 'drizzle-orm'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { MESSAGES } from '@/constants/messages-descriptions'
+import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
 import { categories } from '@/db/schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
-import type { AppRouteHandler } from '@/lib/types'
-
+import { hasPermission } from '@/helper/has-permission'
+import { withPaginationAndMeta } from '@/helper/withPagination'
+import { parseUniqueField } from '@/lib/error-parse-unique-field'
+import type { AppRouteHandler, SqliteError } from '@/lib/types'
 import type {
   CreateRoute,
   GetOneRoute,
@@ -14,19 +18,65 @@ import type {
 
 export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
-    const data = await db.select().from(categories).all()
+    const user = c.get('user')
+
+    const { limit, offset, search } = c.req.valid('query')
+
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW_OWN)
+
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = []
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(categories.createdBy, user.id))
+    }
+
+    if (search) {
+      const searchCondition = like(categories.name, `%${search}%`)
+      conditions.push(searchCondition)
+    }
+
+    // const data = await db
+    //   .select()
+    //   .from(categories)
+    //   .where(and(...conditions))
+    //   .orderBy(asc(categories.createdAt))
+    //   .limit(limit)
+    //   .offset(offset)
+    // .offset((page - 1) * pageSize);
+    //   .all()
+
+    const result = await withPaginationAndMeta(
+      db,
+      db.select().from(categories).$dynamic(),
+      categories,
+      asc(categories.createdAt),
+      { page: offset, pageSize: limit }
+    )
+
     return c.json(
       {
-        data,
+        data: result.data,
+        pagination: result.pagination,
       },
       HttpStatusCodes.OK
     )
   } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    console.error('Unexpected error during fetching categories:', error)
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -35,15 +85,46 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
 
 export const create: AppRouteHandler<CreateRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const category = c.req.valid('json')
+
+    if (!hasPermission(user.permissions, PERMISSIONS.CATEGORIES.CREATE)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
     const [insertedCategory] = await db.insert(categories).values(category).returning()
+
     return c.json(insertedCategory, HttpStatusCodes.OK)
   } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    console.error('Unexpected error during creating category:', error)
+
+    const sqliteError = error as SqliteError
+
+    if (
+      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    ) {
+      const field = parseUniqueField(sqliteError)
+      return c.json(
+        {
+          message: `${field ?? 'field'} already exists`,
+          success: false,
+        },
+        HttpStatusCodes.CONFLICT
+      )
+    }
+
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -52,16 +133,38 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
 
 export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW_OWN)
+
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = [eq(categories.id, id)]
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(categories.createdBy, user.id))
+    }
+
     const category = await db.query.categories.findFirst({
-      where: eq(categories.id, id),
+      where: and(...conditions),
     })
 
     if (!category) {
       return c.json(
         {
-          message: 'Category not found or already deleted.',
+          message: MESSAGES.CATEGORY.NOT_FOUND,
+          success: false,
         },
         HttpStatusCodes.NOT_FOUND
       )
@@ -69,11 +172,11 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
 
     return c.json(category, HttpStatusCodes.OK)
   } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    console.error('Unexpected error during fetching category:', error)
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -82,31 +185,77 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
 
 export const update: AppRouteHandler<UpdateRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
+
     const category = c.req.valid('json')
 
-    const updatedCategories = await db
-      .update(categories)
-      .set(category)
-      .where(eq(categories.id, id))
-      .returning()
+    const canUpdateAll = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.UPDATE)
+    const canUpdateOwn = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.UPDATE_OWN)
 
-    if (updatedCategories.length === 0) {
+    if (!(canUpdateAll || canUpdateOwn)) {
       return c.json(
         {
-          message: 'Category not found or already deleted.',
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [existingCategory] = await db.select().from(categories).where(eq(categories.id, id))
+
+    if (!existingCategory) {
+      return c.json(
+        {
+          message: MESSAGES.CATEGORY.NOT_FOUND,
+          success: false,
         },
         HttpStatusCodes.NOT_FOUND
       )
     }
 
-    return c.json(updatedCategories[0], HttpStatusCodes.OK)
+    if (!canUpdateAll && canUpdateOwn && existingCategory.createdBy !== user.id) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [updatedCategory] = await db
+      .update(categories)
+      .set(category)
+      .where(eq(categories.id, id))
+      .returning()
+
+    return c.json(updatedCategory, HttpStatusCodes.OK)
   } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    console.error('Unexpected error during updating category:', error)
+
+    const sqliteError = error as SqliteError
+
+    if (
+      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    ) {
+      const field = parseUniqueField(sqliteError)
+      return c.json(
+        {
+          message: `${field ?? 'field'} already exists`,
+          success: false,
+        },
+        HttpStatusCodes.CONFLICT
+      )
+    }
+
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
@@ -115,24 +264,61 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
 
 export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
-    const result = await db.delete(categories).where(eq(categories.id, id))
+    const canDeleteAll = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.DELETE)
+    const canDeleteOwn = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.DELETE_OWN)
 
-    if (result.rowsAffected === 0) {
+    if (!(canDeleteAll || canDeleteOwn)) {
       return c.json(
-        { message: 'Category not found or already deleted.' },
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [existingCategory] = await db.select().from(categories).where(eq(categories.id, id))
+
+    if (!existingCategory) {
+      return c.json(
+        {
+          message: MESSAGES.CATEGORY.NOT_FOUND,
+          success: false,
+        },
         HttpStatusCodes.NOT_FOUND
       )
     }
 
-    return c.body(null, HttpStatusCodes.NO_CONTENT)
-  } catch (error) {
-    // Catch any unexpected errors
-    console.error('Unexpected error:', error)
+    if (!canDeleteAll && canDeleteOwn && existingCategory.createdBy !== user.id) {
+      // Check ownership permission
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    await db.delete(categories).where(eq(categories.id, id))
+
     return c.json(
       {
-        message: 'An unexpected error occurred. Please try again later.',
+        message: MESSAGES.CATEGORY.DELETE_SUCCESS,
+        success: true,
+      },
+      HttpStatusCodes.OK
+    )
+  } catch (error) {
+    console.error('Unexpected error during removing category:', error)
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
       },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )

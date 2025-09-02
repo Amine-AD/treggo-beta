@@ -1,13 +1,20 @@
 import { createRoute, z } from '@hono/zod-openapi'
-import { createUserSchema, selectUserSchema, updateUserSchema } from '@/db/schema/users'
-import { notFoundSchema } from '@/lib/constants'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
+import {
+  createUserSchema,
+  selectUserSchema,
+  updateUserPermissionsSchema,
+  updateUserRoleSchema,
+  updateUserSchema,
+} from '@/db/schema/users'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware from '@/middlewares/auth.middleware'
 
 export const list = createRoute({
   tags: ['Users'],
@@ -19,19 +26,23 @@ export const list = createRoute({
       z.object({
         data: z.array(selectUserSchema),
       }),
-      'The user list'
+      DESCRIPTIONS.USER.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      z.object({ message: z.string() }),
-      'Bad request error'
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -42,25 +53,33 @@ export const create = createRoute({
   path: '/users',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(createUserSchema, 'Create new user'),
+    body: jsonContentRequired(createUserSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, 'The created user'),
+    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, DESCRIPTIONS.USER.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(createUserSchema),
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.CREATED_BY_NOT_FOUND, false),
+      DESCRIPTIONS.USER.CREATED_BY_NOT_FOUND
     ),
     [HttpStatusCodes.CONFLICT]: jsonContent(
-      z.object({ message: z.string() }),
-      'Resource already exists or conflicts with current state'
+      createMessageObjectSchema(MESSAGES.USER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.USER.ALREADY_EXISTS
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -74,19 +93,26 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, 'The user details'),
+    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, DESCRIPTIONS.USER.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
       'Invalid id error'
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'User not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.NOT_FOUND, false),
+      DESCRIPTIONS.USER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -98,22 +124,101 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateUserSchema, 'Update a user'),
+    body: jsonContentRequired(updateUserSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, 'The updated user'),
+    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, DESCRIPTIONS.USER.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateUserSchema), createErrorSchema(IdParamsSchema)],
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'User not found'),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.ALREADY_EXISTS, false),
+      DESCRIPTIONS.USER.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.NOT_FOUND, false),
+      DESCRIPTIONS.USER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
+    ),
+  },
+})
+
+export const updateRole = createRoute({
+  tags: ['Users'],
+  method: 'put',
+  path: '/users/{id}/role',
+  middleware: [...authMiddleware],
+  request: {
+    params: IdParamsSchema,
+    body: jsonContentRequired(updateUserRoleSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, DESCRIPTIONS.USER.UPDATE_SUCCESS),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
+      [createErrorSchema(updateUserSchema), createErrorSchema(IdParamsSchema)],
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.NOT_FOUND, false),
+      DESCRIPTIONS.USER.NOT_FOUND
+    ),
+    [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
+    [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
+    ),
+  },
+})
+
+export const updatePermissions = createRoute({
+  tags: ['Users'],
+  method: 'put',
+  path: '/users/{id}/permissions',
+  middleware: [...authMiddleware],
+  request: {
+    params: IdParamsSchema,
+    body: jsonContentRequired(updateUserPermissionsSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(selectUserSchema, DESCRIPTIONS.USER.UPDATE_SUCCESS),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
+      [createErrorSchema(updateUserSchema), createErrorSchema(IdParamsSchema)],
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.NOT_FOUND, false),
+      DESCRIPTIONS.USER.NOT_FOUND
+    ),
+    [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
+    [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -127,21 +232,29 @@ export const remove = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.NO_CONTENT]: {
-      description: 'Deleted a user',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.DELETE_SUCCESS, true),
+      DESCRIPTIONS.USER.DELETE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.USER.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'User not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.USER.NOT_FOUND, false),
+      DESCRIPTIONS.USER.NOT_FOUND
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -150,4 +263,6 @@ export type ListRoute = typeof list
 export type CreateRoute = typeof create
 export type GetOneRoute = typeof getOne
 export type UpdateRoute = typeof update
+export type UpdateRoleRoute = typeof updateRole
+export type UpdatePermissionsRoute = typeof updatePermissions
 export type RemoveRoute = typeof remove

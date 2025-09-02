@@ -1,41 +1,63 @@
 import { createRoute, z } from '@hono/zod-openapi'
+import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import {
   insertCategorySchema,
   selectCategorySchema,
   updateCategorySchema,
 } from '@/db/schema/categories'
-import { notFoundSchema } from '@/lib/constants'
 import createErrorSchema from '@/lib/create-error-schema'
-import * as HttpStatusCodes from '@/lib/http-status-codes'
+import createMessageObjectSchema from '@/lib/create-message-object'
 import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
-import { authMiddleware } from '@/middlewares/auth-middleware'
+import authMiddleware from '@/middlewares/auth.middleware'
+
+const querySchema = z.object({
+  limit: z.coerce.number().min(1).max(100).optional().default(20),
+  offset: z.coerce.number().min(0).optional().default(0),
+  search: z.string().optional(),
+})
 
 export const list = createRoute({
   tags: ['Categories'],
   method: 'get',
   path: '/categories',
+  request: {
+    query: querySchema,
+  },
   middleware: [...authMiddleware],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
         data: z.array(selectCategorySchema),
+        pagination: z.object({
+          page: z.number(),
+          pageSize: z.number(),
+          total: z.number(),
+          totalPages: z.number(),
+          hasNextPage: z.boolean(),
+          hasPreviousPage: z.boolean(),
+        }),
       }),
-      'The category list'
+      DESCRIPTIONS.CATEGORY.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      z.object({ message: z.string() }),
-      'Bad request error'
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -46,21 +68,29 @@ export const create = createRoute({
   path: '/categories',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(insertCategorySchema, 'Create new category'),
+    body: jsonContentRequired(insertCategorySchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, 'The created category'),
+    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, DESCRIPTIONS.CATEGORY.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertCategorySchema),
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS, false),
+      DESCRIPTIONS.CATEGORY.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -74,19 +104,26 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, 'The category details'),
+    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, DESCRIPTIONS.CATEGORY.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.CATEGORY.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Category not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      DESCRIPTIONS.CATEGORY.NOT_FOUND
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -98,22 +135,33 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateCategorySchema, 'Update a category'),
+    body: jsonContentRequired(updateCategorySchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, 'The updated category'),
+    [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, DESCRIPTIONS.CATEGORY.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateCategorySchema), createErrorSchema(IdParamsSchema)],
-      'The validation error(S)'
+      DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Category not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      DESCRIPTIONS.CATEGORY.NOT_FOUND
+    ),
+    [HttpStatusCodes.CONFLICT]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS, false),
+      DESCRIPTIONS.CATEGORY.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
@@ -127,21 +175,29 @@ export const remove = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.NO_CONTENT]: {
-      description: 'Deleted a category',
-    },
+    [HttpStatusCodes.OK]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.DELETE_SUCCESS, true),
+      DESCRIPTIONS.CATEGORY.DELETE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
-      'Invalid id error'
+      DESCRIPTIONS.CATEGORY.INVALID_ID
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(notFoundSchema, 'Category not found'),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      DESCRIPTIONS.CATEGORY.NOT_FOUND
+    ),
+    [HttpStatusCodes.FORBIDDEN]: jsonContent(
+      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      z.object({ message: z.string() }),
-      'Unauthorized error'
+      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      z.object({ message: z.string() }),
-      'Internal server error'
+      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
 })
