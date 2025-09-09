@@ -6,19 +6,13 @@ import {
   selectCategorySchema,
   updateCategorySchema,
 } from '@/db/schema/categories'
+import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
-import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
-
-const querySchema = z.object({
-  limit: z.coerce.number().min(1).max(100).optional().default(20),
-  offset: z.coerce.number().min(0).optional().default(0),
-  search: z.string().optional(),
-})
 
 export const list = createRoute({
   tags: ['Categories'],
@@ -32,14 +26,7 @@ export const list = createRoute({
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
         data: z.array(selectCategorySchema),
-        pagination: z.object({
-          page: z.number(),
-          pageSize: z.number(),
-          total: z.number(),
-          totalPages: z.number(),
-          hasNextPage: z.boolean(),
-          hasPreviousPage: z.boolean(),
-        }),
+        pagination: paginationSchema,
       }),
       DESCRIPTIONS.CATEGORY.LIST_SUCCESS
     ),

@@ -1,24 +1,38 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
-import { insertOrderSchema, selectOrderSchema, updateOrderSchema } from '@/db/schema/orders'
+import {
+  insertOrderItemSchema,
+  insertOrderSchema,
+  selectOrderItemSchema,
+  selectOrderSchema,
+  updateOrderSchema,
+} from '@/db/schema/orders'
+import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
-import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
 
+const orderWithItemsSchema = selectOrderSchema.extend({
+  orderItems: z.array(selectOrderItemSchema),
+})
+
 export const list = createRoute({
   tags: ['Orders'],
   method: 'get',
   path: '/orders',
+  request: {
+    query: querySchema,
+  },
   middleware: [...authMiddleware],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
-        data: z.array(selectOrderSchema),
+        data: z.array(orderWithItemsSchema),
+        pagination: paginationSchema,
       }),
       DESCRIPTIONS.ORDER.LIST_SUCCESS
     ),
@@ -41,19 +55,27 @@ export const list = createRoute({
   },
 })
 
+const insertOrderWithItemsSchema = insertOrderSchema.extend({
+  orderItems: z.array(insertOrderItemSchema).min(1, 'Order must contain at least one item'),
+})
+
 export const create = createRoute({
   tags: ['Orders'],
   method: 'post',
   path: '/orders',
   middleware: [...authMiddleware],
   request: {
-    body: jsonContentRequired(insertOrderSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
+    body: jsonContentRequired(insertOrderWithItemsSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.CREATE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(orderWithItemsSchema, DESCRIPTIONS.ORDER.CREATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertOrderSchema),
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.ORDER.NOT_FOUND, false),
+      DESCRIPTIONS.ORDER.NOT_FOUND
     ),
     [HttpStatusCodes.CONFLICT]: jsonContent(
       createMessageObjectSchema(MESSAGES.ORDER.ALREADY_EXISTS, false),
@@ -66,6 +88,10 @@ export const create = createRoute({
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
       createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
       DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
       createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
@@ -83,7 +109,7 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.GET_ONE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(orderWithItemsSchema, DESCRIPTIONS.ORDER.GET_ONE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdParamsSchema),
       'Invalid id error'
@@ -107,6 +133,13 @@ export const getOne = createRoute({
   },
 })
 
+const updateOrderWithItemsSchema = updateOrderSchema.extend({
+  orderItems: z
+    .array(insertOrderItemSchema)
+    .refine((items) => items.length > 0, 'At least one item is required')
+    .optional(),
+})
+
 export const update = createRoute({
   tags: ['Orders'],
   method: 'put',
@@ -114,10 +147,10 @@ export const update = createRoute({
   middleware: [...authMiddleware],
   request: {
     params: IdParamsSchema,
-    body: jsonContentRequired(updateOrderSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
+    body: jsonContentRequired(updateOrderWithItemsSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectOrderSchema, DESCRIPTIONS.ORDER.UPDATE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(orderWithItemsSchema, DESCRIPTIONS.ORDER.UPDATE_SUCCESS),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
       [createErrorSchema(updateOrderSchema), createErrorSchema(IdParamsSchema)],
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
@@ -137,6 +170,10 @@ export const update = createRoute({
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
       createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
       DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
       createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
@@ -173,6 +210,10 @@ export const remove = createRoute({
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
       createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
       DESCRIPTIONS.AUTH.FORBIDDEN
+    ),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
       createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "79df8919-91fa-423c-87ed-1e8b22860432",
+  "id": "59302dd6-dcaf-4a54-8919-d15a383eb4a7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "categories": {
@@ -173,143 +173,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "inventories": {
-      "name": "inventories",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "productId": {
-          "name": "productId",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "quantity_in_stock": {
-          "name": "quantity_in_stock",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "low_stock_threshold": {
-          "name": "low_stock_threshold",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false,
-          "default": 10
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "inventories_product_id_idx": {
-          "name": "inventories_product_id_idx",
-          "columns": [
-            "productId"
-          ],
-          "isUnique": false
-        },
-        "inventories_warehouse_id_idx": {
-          "name": "inventories_warehouse_id_idx",
-          "columns": [
-            "warehouse_id"
-          ],
-          "isUnique": false
-        },
-        "inventories_created_by_idx": {
-          "name": "inventories_created_by_idx",
-          "columns": [
-            "created_by"
-          ],
-          "isUnique": false
-        },
-        "inventories_product_id_warehouse_id_uq": {
-          "name": "inventories_product_id_warehouse_id_uq",
-          "columns": [
-            "productId",
-            "warehouse_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "inventories_productId_products_id_fk": {
-          "name": "inventories_productId_products_id_fk",
-          "tableFrom": "inventories",
-          "tableTo": "products",
-          "columnsFrom": [
-            "productId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "inventories_warehouse_id_warehouses_id_fk": {
-          "name": "inventories_warehouse_id_warehouses_id_fk",
-          "tableFrom": "inventories",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "inventories_created_by_users_id_fk": {
-          "name": "inventories_created_by_users_id_fk",
-          "tableFrom": "inventories",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "order_items": {
       "name": "order_items",
       "columns": {
@@ -329,13 +192,6 @@
         },
         "product_id": {
           "name": "product_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "warehouse_id": {
-          "name": "warehouse_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -377,13 +233,6 @@
             "product_id"
           ],
           "isUnique": false
-        },
-        "order_items_warehouse_id_idx": {
-          "name": "order_items_warehouse_id_idx",
-          "columns": [
-            "warehouse_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -412,19 +261,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "order_items_warehouse_id_warehouses_id_fk": {
-          "name": "order_items_warehouse_id_warehouses_id_fk",
-          "tableFrom": "order_items",
-          "tableTo": "warehouses",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -445,7 +281,7 @@
           "name": "order_number",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "created_by": {
@@ -507,6 +343,13 @@
         }
       },
       "indexes": {
+        "orders_order_number_unique": {
+          "name": "orders_order_number_unique",
+          "columns": [
+            "order_number"
+          ],
+          "isUnique": true
+        },
         "orders_created_by_idx": {
           "name": "orders_created_by_idx",
           "columns": [
@@ -709,6 +552,21 @@
           "notNull": true,
           "autoincrement": false
         },
+        "quantity_in_stock": {
+          "name": "quantity_in_stock",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "low_stock_threshold": {
+          "name": "low_stock_threshold",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 10
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -858,9 +716,8 @@
           "name": "role",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false,
-          "default": "'org_admin'"
+          "notNull": true,
+          "autoincrement": false
         },
         "permissions": {
           "name": "permissions",
@@ -934,101 +791,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "warehouses": {
-      "name": "warehouses",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "address": {
-          "name": "address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "city": {
-          "name": "city",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "warehouses_created_by_idx": {
-          "name": "warehouses_created_by_idx",
-          "columns": [
-            "created_by"
-          ],
-          "isUnique": false
-        },
-        "warehouses_number_uq": {
-          "name": "warehouses_number_uq",
-          "columns": [
-            "number"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "warehouses_created_by_users_id_fk": {
-          "name": "warehouses_created_by_users_id_fk",
-          "tableFrom": "warehouses",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

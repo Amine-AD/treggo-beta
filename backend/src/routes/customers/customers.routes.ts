@@ -1,28 +1,34 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
+import { PERMISSIONS } from '@/constants/permissions'
 import {
   insertCustomerSchema,
   selectCustomerSchema,
   updateCustomerSchema,
 } from '@/db/schema/customers'
+import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
-import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
+import { requirePermission } from '@/middlewares/permissions.middleware'
 
 export const list = createRoute({
   tags: ['Customers'],
   method: 'get',
   path: '/customers',
-  middleware: [...authMiddleware],
+  request: {
+    query: querySchema,
+  },
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.VIEW])],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
         data: z.array(selectCustomerSchema),
+        pagination: paginationSchema,
       }),
       DESCRIPTIONS.CUSTOMER.LIST_SUCCESS
     ),
@@ -49,7 +55,7 @@ export const create = createRoute({
   tags: ['Customers'],
   method: 'post',
   path: '/customers',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.CREATE])],
   request: {
     body: jsonContentRequired(insertCustomerSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
@@ -82,7 +88,7 @@ export const getOne = createRoute({
   tags: ['Customers'],
   method: 'get',
   path: '/customers/{id}',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.VIEW])],
   request: {
     params: IdParamsSchema,
   },
@@ -115,7 +121,7 @@ export const update = createRoute({
   tags: ['Customers'],
   method: 'put',
   path: '/customers/{id}',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.UPDATE])],
   request: {
     params: IdParamsSchema,
     body: jsonContentRequired(updateCustomerSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
@@ -153,7 +159,7 @@ export const remove = createRoute({
   tags: ['Customers'],
   method: 'delete',
   path: '/customers/{id}',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.DELETE])],
   request: {
     params: IdParamsSchema,
   },

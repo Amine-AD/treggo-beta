@@ -1,11 +1,16 @@
 import bcrypt from 'bcrypt'
-import { and, eq, ne } from 'drizzle-orm'
+import { and, asc, count, eq, like, ne, type SQL } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
-import { DEFAULT_ROLE_PERMISSIONS } from '@/constants/permissions'
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  PERMISSIONS,
+  USER_ROLES,
+  type UserRole,
+} from '@/constants/permissions'
 import db from '@/db'
 import { users } from '@/db/schema'
-import { USER_ROLES, type UserRole } from '@/db/schema/users'
+import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
 import type {
@@ -20,14 +25,62 @@ import type {
 
 export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
-    const data = await db
-      .select()
+    const user = c.get('user')
+
+    const { limit, offset, search } = c.req.valid('query')
+
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW_OWN)
+
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = [ne(users.role, USER_ROLES.ORG_OWNER)]
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(users.createdBy, user.id))
+    }
+
+    if (search) {
+      const searchCondition = like(users.name, `%${search}%`)
+      conditions.push(searchCondition)
+    }
+
+    // Single query using relational queries
+    const userList = await db.query.users.findMany({
+      where: conditions.length > 0 ? and(...conditions) : undefined,
+      orderBy: asc(users.createdAt),
+      limit,
+      offset: (offset - 1) * limit,
+    })
+
+    // Get total count for pagination metadata
+    const totalResult = await db
+      .select({ count: count() })
       .from(users)
-      .where(and(ne(users.role, USER_ROLES.ORG_OWNER)))
-      .all()
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+
+    const total = Number(totalResult[0]?.count ?? 0)
+    const totalPages = Math.ceil(total / limit)
+
     return c.json(
       {
-        data,
+        data: userList,
+        pagination: {
+          page: offset,
+          pageSize: limit,
+          total,
+          totalPages,
+          hasNextPage: offset < totalPages,
+          hasPreviousPage: offset > 1,
+        },
       },
       HttpStatusCodes.OK
     )
@@ -45,70 +98,49 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
 
 export const create: AppRouteHandler<CreateRoute> = async (c) => {
   try {
-    const { name, email, phoneNumber, createdBy } = c.req.valid('json')
+    const user = c.get('user')
 
-    const role = c.req.valid('json').role as UserRole
+    const data = c.req.valid('json')
 
-    // Check if org owner already exists
-    if (role === USER_ROLES.ORG_OWNER) {
-      const [existingUser] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.role, USER_ROLES.ORG_OWNER))
-        .limit(1)
-
-      if (existingUser) {
-        return c.json(
-          {
-            message: MESSAGES.USER.ORG_OWNER_ALREADY_EXISTS,
-            success: false,
-          },
-          HttpStatusCodes.CONFLICT
-        )
-      }
+    // Can not create super user
+    if (data.role === USER_ROLES.ORG_OWNER) {
+      return c.json(
+        {
+          message: MESSAGES.USER.ORG_OWNER_ALREADY_EXISTS,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
     }
 
-    // Check if createdBy is an org owner
-    if (createdBy) {
-      const [existingUser] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.id, createdBy), eq(users.role, USER_ROLES.ORG_OWNER)))
-        .limit(1)
-
-      if (!existingUser) {
-        return c.json(
-          {
-            message: MESSAGES.USER.CREATED_BY_NOT_FOUND,
-            success: false,
-          },
-          HttpStatusCodes.NOT_FOUND
-        )
-      }
+    if (!hasPermission(user.permissions, PERMISSIONS.USERS.CREATE)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash('12345678', 10)
 
     // Get default permissions for role
-    const permissions = DEFAULT_ROLE_PERMISSIONS[role]
+    const permissions = DEFAULT_ROLE_PERMISSIONS[data.role]
 
     // Create user
-    const [user] = await db
+    const [createdUser] = await db
       .insert(users)
       .values({
-        name,
-        email,
-        phoneNumber,
+        ...data,
         password: hashedPassword,
-        role,
         permissions,
-        createdBy: role === USER_ROLES.ORG_OWNER ? null : createdBy,
-        isOwner: role === USER_ROLES.ORG_OWNER,
+        createdBy: user.id,
       })
       .returning()
 
-    return c.json(user, HttpStatusCodes.OK)
+    return c.json(createdUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during creating user:', error)
     const sqliteError = error as SqliteError
@@ -137,13 +169,32 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
 
 export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, id),
-    })
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW_OWN)
 
-    if (!user) {
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = [eq(users.id, id)]
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(users.createdBy, user.id))
+    }
+
+    const [existingUser] = await db.select().from(users).where(eq(users.id, id))
+
+    if (!existingUser) {
       return c.json(
         {
           message: MESSAGES.USER.NOT_FOUND,
@@ -153,7 +204,7 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       )
     }
 
-    return c.json(user, HttpStatusCodes.OK)
+    return c.json(existingUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching user:', error)
     return c.json(
@@ -168,12 +219,28 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
 
 export const update: AppRouteHandler<UpdateRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
+    const data = c.req.valid('json')
+
     const { id } = c.req.valid('param')
-    const user = c.req.valid('json')
 
-    const userList = await db.update(users).set(user).where(eq(users.id, id)).returning()
+    const canUpdateAll = hasPermission(user.permissions, PERMISSIONS.USERS.UPDATE)
+    const canUpdateOwn = hasPermission(user.permissions, PERMISSIONS.USERS.UPDATE_OWN)
 
-    if (userList.length === 0) {
+    if (!(canUpdateAll || canUpdateOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [existingUser] = await db.select().from(users).where(eq(users.id, id))
+
+    if (!existingUser) {
       return c.json(
         {
           message: MESSAGES.USER.NOT_FOUND,
@@ -183,7 +250,23 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       )
     }
 
-    return c.json(userList[0], HttpStatusCodes.OK)
+    if (!canUpdateAll && canUpdateOwn && existingUser.createdBy !== user.id) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [updatedUser] = await db
+      .update(users)
+      .set({ ...data, createdBy: user.id })
+      .where(eq(users.id, id))
+      .returning()
+
+    return c.json(updatedUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating user:', error)
     const sqliteError = error as SqliteError
@@ -283,11 +366,26 @@ export const updatePermissions: AppRouteHandler<UpdatePermissionsRoute> = async 
 
 export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
-    const result = await db.delete(users).where(eq(users.id, id))
+    const canDeleteAll = hasPermission(user.permissions, PERMISSIONS.USERS.DELETE)
+    const canDeleteOwn = hasPermission(user.permissions, PERMISSIONS.USERS.DELETE_OWN)
 
-    if (result.rowsAffected === 0) {
+    if (!(canDeleteAll || canDeleteOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [existingUser] = await db.select().from(users).where(eq(users.id, id))
+
+    if (!existingUser) {
       return c.json(
         {
           message: MESSAGES.USER.NOT_FOUND,
@@ -296,6 +394,19 @@ export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
         HttpStatusCodes.NOT_FOUND
       )
     }
+
+    if (!canDeleteAll && canDeleteOwn && existingUser.createdBy !== user.id) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    await db.delete(users).where(eq(users.id, id))
+
     return c.json(
       {
         message: MESSAGES.USER.DELETE_SUCCESS,

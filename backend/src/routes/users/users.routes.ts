@@ -8,9 +8,9 @@ import {
   updateUserRoleSchema,
   updateUserSchema,
 } from '@/db/schema/users'
+import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
-import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
@@ -20,11 +20,15 @@ export const list = createRoute({
   tags: ['Users'],
   method: 'get',
   path: '/users',
+  request: {
+    query: querySchema,
+  },
   middleware: [...authMiddleware],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
         data: z.array(selectUserSchema),
+        pagination: paginationSchema,
       }),
       DESCRIPTIONS.USER.LIST_SUCCESS
     ),

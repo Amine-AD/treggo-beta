@@ -6,6 +6,7 @@ import { verify } from 'hono/jwt'
 import type { JWTPayload } from 'hono/utils/jwt/types'
 import type { z } from 'zod'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
+import { MESSAGES } from '@/constants/messages-descriptions'
 import db from '@/db'
 import { users } from '@/db/schema'
 import type { selectUserSchema } from '@/db/schema/users'
@@ -165,7 +166,7 @@ export const userMiddleware = async (c: Context, next: Next) => {
     if (!user) {
       return c.json(
         {
-          message: 'User account not found. Please login again.',
+          message: MESSAGES.AUTH.UNAUTHORIZED,
         },
         HttpStatusCodes.UNAUTHORIZED
       )
@@ -174,7 +175,7 @@ export const userMiddleware = async (c: Context, next: Next) => {
     if (!user.isActive) {
       return c.json(
         {
-          message: 'Your account has been deactivated. Please contact support for assistance.',
+          message: MESSAGES.AUTH.FORBIDDEN,
         },
         HttpStatusCodes.FORBIDDEN
       )

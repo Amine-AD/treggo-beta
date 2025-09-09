@@ -1,8 +1,10 @@
-import { eq } from 'drizzle-orm'
+import { and, asc, count, eq, like, type SQL } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
+import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
-import { products } from '@/db/schema'
+import { categories, products } from '@/db/schema'
+import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
 import type {
@@ -15,10 +17,62 @@ import type {
 
 export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
-    const data = await db.select().from(products).all()
+    const user = c.get('user')
+
+    const { limit, offset, search } = c.req.valid('query')
+
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW_OWN)
+
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = []
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(products.createdBy, user.id))
+    }
+
+    if (search) {
+      const searchCondition = like(products.name, `%${search}%`)
+      conditions.push(searchCondition)
+    }
+
+    // Single query using relational queries
+    const productList = await db.query.products.findMany({
+      where: conditions.length > 0 ? and(...conditions) : undefined,
+      orderBy: asc(products.createdAt),
+      limit,
+      offset: (offset - 1) * limit,
+    })
+
+    // Get total count for pagination metadata
+    const totalResult = await db
+      .select({ count: count() })
+      .from(products)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+
+    const total = Number(totalResult[0]?.count ?? 0)
+    const totalPages = Math.ceil(total / limit)
+
     return c.json(
       {
-        data,
+        data: productList,
+        pagination: {
+          page: offset,
+          pageSize: limit,
+          total,
+          totalPages,
+          hasNextPage: offset < totalPages,
+          hasPreviousPage: offset > 1,
+        },
       },
       HttpStatusCodes.OK
     )
@@ -36,8 +90,42 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
 
 export const create: AppRouteHandler<CreateRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
+    if (!hasPermission(user.permissions, PERMISSIONS.PRODUCTS.CREATE)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
     const product = c.req.valid('json')
-    const [insertedProduct] = await db.insert(products).values(product).returning()
+
+    // Check if category exists
+    const [category] = await db
+      .select()
+      .from(categories)
+      .where(eq(categories.id, product.categoryId))
+      .limit(1)
+
+    if (!category) {
+      return c.json(
+        {
+          message: MESSAGES.CATEGORY.NOT_FOUND,
+          success: false,
+        },
+        HttpStatusCodes.NOT_FOUND
+      )
+    }
+
+    const [insertedProduct] = await db
+      .insert(products)
+      .values({ ...product, createdBy: user.id })
+      .returning()
+
     return c.json(insertedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during creating product:', error)
@@ -67,10 +155,31 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
 
 export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
+    const canViewAll = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW)
+    const canViewOwn = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW_OWN)
+
+    if (!(canViewAll || canViewOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const conditions: SQL[] = [eq(products.id, id)]
+
+    if (!canViewAll && canViewOwn) {
+      conditions.push(eq(products.createdBy, user.id))
+    }
+
     const product = await db.query.products.findFirst({
-      where: eq(products.id, id),
+      where: and(...conditions),
     })
 
     if (!product) {
@@ -98,16 +207,47 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
 
 export const update: AppRouteHandler<UpdateRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
+
     const product = c.req.valid('json')
 
-    const productList = await db
-      .update(products)
-      .set(product)
-      .where(eq(products.id, id))
-      .returning()
+    const canUpdateAll = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.UPDATE)
+    const canUpdateOwn = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.UPDATE_OWN)
 
-    if (productList.length === 0) {
+    if (!(canUpdateAll || canUpdateOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    if (product.categoryId) {
+      // Check if category exists
+      const [category] = await db
+        .select()
+        .from(categories)
+        .where(eq(categories.id, product.categoryId))
+        .limit(1)
+
+      if (!category) {
+        return c.json(
+          {
+            message: MESSAGES.CATEGORY.NOT_FOUND,
+            success: false,
+          },
+          HttpStatusCodes.NOT_FOUND
+        )
+      }
+    }
+
+    const [existingProduct] = await db.select().from(products).where(eq(products.id, id))
+
+    if (!existingProduct) {
       return c.json(
         {
           message: MESSAGES.PRODUCT.NOT_FOUND,
@@ -117,7 +257,23 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       )
     }
 
-    return c.json(productList[0], HttpStatusCodes.OK)
+    if (!canUpdateAll && canUpdateOwn && existingProduct.createdBy !== user.id) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [updatedProduct] = await db
+      .update(products)
+      .set({ ...product, createdBy: user.id })
+      .where(eq(products.id, id))
+      .returning()
+
+    return c.json(updatedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating product:', error)
     const sqliteError = error as SqliteError
@@ -146,11 +302,26 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
 
 export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
     const { id } = c.req.valid('param')
 
-    const result = await db.delete(products).where(eq(products.id, id))
+    const canRemoveAll = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.DELETE)
+    const canRemoveOwn = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.DELETE_OWN)
 
-    if (result.rowsAffected === 0) {
+    if (!(canRemoveAll || canRemoveOwn)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const [existingProduct] = await db.select().from(products).where(eq(products.id, id))
+
+    if (!existingProduct) {
       return c.json(
         {
           message: MESSAGES.PRODUCT.NOT_FOUND,
@@ -159,6 +330,18 @@ export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
         HttpStatusCodes.NOT_FOUND
       )
     }
+
+    if (!canRemoveAll && canRemoveOwn && existingProduct.createdBy !== user.id) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    await db.delete(products).where(eq(products.id, id))
 
     return c.json(
       {

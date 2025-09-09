@@ -2,22 +2,13 @@ import { relations } from 'drizzle-orm'
 import { type AnySQLiteColumn, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod'
 import { z } from 'zod'
+import { USER_ROLES } from '@/constants/permissions'
 import { categories } from '@/db/schema/categories'
 import { customers } from '@/db/schema/customers'
 // import { inventories } from '@/db/schema/inventories'
 import { products } from '@/db/schema/products'
 // import { warehouses } from '@/db/schema/warehouses'
 import { orders } from './orders'
-
-// User roles enum for type safety
-export const USER_ROLES = {
-  ORG_OWNER: 'org_owner',
-  ORG_ADMIN: 'org_admin',
-  ORG_SALE: 'org_sale',
-  ORG_DELIVERY: 'org_delivery',
-} as const
-
-export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES]
 
 // Users table - simplified
 export const users = sqliteTable(
@@ -40,9 +31,7 @@ export const users = sqliteTable(
     lastLoginAt: integer('last_login_at', { mode: 'timestamp' }),
 
     // Role && Permissions
-    role: text('role', {
-      enum: Object.values(USER_ROLES) as [UserRole, ...UserRole[]],
-    }).default(USER_ROLES.ORG_ADMIN),
+    role: text('role').notNull(),
     permissions: text('permissions', { mode: 'json' }).notNull().$type<string[]>(),
 
     isOwner: integer('is_owner', { mode: 'boolean' }).default(false).notNull(),
@@ -104,7 +93,21 @@ export const passwordResetTokensRelations = relations(passwordResetTokens, ({ on
 }))
 
 // Zod schemas for validation
-export const selectUserSchema = createSelectSchema(users).omit({
+export const selectUserSchema = createSelectSchema(users, {
+  id: (schema) => schema.openapi({ example: 1 }),
+  name: (schema) => schema.openapi({ example: 'John Doe' }),
+  email: (schema) => schema.openapi({ example: 'john.doe@example.com' }),
+  phoneNumber: (schema) => schema.openapi({ example: '0612345678' }),
+  isPasswordTemp: (schema) => schema.openapi({ example: true }),
+  isActive: (schema) => schema.openapi({ example: true }),
+  createdBy: (schema) => schema.openapi({ example: 1 }),
+  lastLoginAt: (schema) => schema.openapi({ example: new Date().toISOString() }),
+  role: (schema) => schema.openapi({ example: 'org_admin' }),
+  permissions: (schema) => schema.openapi({ example: [] }),
+  isOwner: (schema) => schema.openapi({ example: false }),
+  createdAt: (schema) => schema.openapi({ example: new Date().toISOString() }),
+  updatedAt: (schema) => schema.openapi({ example: new Date().toISOString() }),
+}).omit({
   password: true,
 })
 
@@ -118,25 +121,50 @@ export const loginSchema = z.object({
     .refine(
       (value) => emailRegex.test(value) || moroccanPhoneRegex.test(value),
       'Identifier must be a valid email address or phone number'
-    ),
+    )
+    .openapi({
+      example: 'carousel.warehouse@gmail.com',
+    }),
   password: z
     .string()
     .min(1, 'Password is required')
     .min(8, 'Password must be at least 8 characters long')
-    .max(64, 'Password must be at most 64 characters long'),
+    .max(64, 'Password must be at most 64 characters long')
+    .openapi({
+      example: '12345678',
+    }),
 })
 
 // User creation schema
 export const createUserSchema = createInsertSchema(users, {
-  name: (schema) => schema.min(1, 'Name is required').max(255, 'Name is too long'),
-  email: (schema) => schema.regex(emailRegex, 'Invalid email address').optional(),
+  name: (schema) =>
+    schema.min(3, 'Name is too short').max(255, 'Name is too long').openapi({
+      example: 'John Doe',
+    }),
+  role: (schema) =>
+    schema
+      .refine(
+        (val) =>
+          val !== USER_ROLES.ORG_OWNER &&
+          Object.values(USER_ROLES).includes(val as (typeof USER_ROLES)[keyof typeof USER_ROLES]),
+        'Invalid role'
+      )
+      .openapi({
+        example: 'org_admin',
+      }),
+  email: (schema) =>
+    schema.regex(emailRegex, 'Invalid email address').optional().openapi({
+      example: 'john.doe@example.com',
+    }),
   phoneNumber: (schema) =>
-    schema.regex(moroccanPhoneRegex, 'Phone number must be a valid Moroccan number').optional(),
+    schema.regex(moroccanPhoneRegex, 'Invalid phone number').optional().openapi({
+      example: '0612345464',
+    }),
 })
   .omit({
     id: true,
+    createdBy: true,
     isOwner: true,
-    role: true,
     permissions: true,
     password: true,
     isPasswordTemp: true,
@@ -145,15 +173,8 @@ export const createUserSchema = createInsertSchema(users, {
     createdAt: true,
     updatedAt: true,
   })
-  .extend({
-    // Add your custom role validation
-    role: z.string().refine((val) => Object.values(USER_ROLES).includes(val as UserRole), {
-      message: 'Invalid user role',
-    }),
-  })
   .check((ctx) => {
-    const { email, phoneNumber, createdBy } = ctx.value
-    const role = ctx.value.role as (typeof USER_ROLES)[keyof typeof USER_ROLES]
+    const { email, phoneNumber } = ctx.value
 
     if (!(email || phoneNumber)) {
       ctx.issues.push({
@@ -163,20 +184,25 @@ export const createUserSchema = createInsertSchema(users, {
         input: ctx.value,
       })
     }
-
-    if (role !== USER_ROLES.ORG_OWNER && (createdBy === undefined || createdBy === null)) {
-      ctx.issues.push({
-        code: 'custom',
-        path: ['createdBy'],
-        message: 'createdBy is required',
-        input: ctx.value,
-      })
-    }
   })
 
 // User update schema
-export const updateUserSchema = createUpdateSchema(users).omit({
+export const updateUserSchema = createUpdateSchema(users, {
+  name: (schema) =>
+    schema.min(3, 'Name is too short').max(255, 'Name is too long').openapi({
+      example: 'John Doe',
+    }),
+  email: (schema) =>
+    schema.regex(emailRegex, 'Invalid email address').optional().openapi({
+      example: 'john.doe@example.com',
+    }),
+  phoneNumber: (schema) =>
+    schema.regex(moroccanPhoneRegex, 'Invalid phone number').optional().openapi({
+      example: '0612345464',
+    }),
+}).omit({
   id: true,
+  createdBy: true,
   isOwner: true,
   role: true,
   permissions: true,
@@ -189,14 +215,26 @@ export const updateUserSchema = createUpdateSchema(users).omit({
 })
 
 // User update role schema
-export const updateUserStateSchema = createUpdateSchema(users)
+export const updateUserStateSchema = createUpdateSchema(users, {
+  isActive: (schema) => schema.openapi({ example: true }),
+})
   .pick({
     isActive: true,
   })
   .required()
 
 // User update role schema
-export const updateUserRoleSchema = createUpdateSchema(users)
+export const updateUserRoleSchema = createUpdateSchema(users, {
+  role: (schema) =>
+    schema
+      .refine(
+        (val) =>
+          val !== USER_ROLES.ORG_OWNER &&
+          Object.values(USER_ROLES).includes(val as (typeof USER_ROLES)[keyof typeof USER_ROLES]),
+        'Invalid role'
+      )
+      .openapi({ example: 'org_admin' }),
+})
   .pick({
     role: true,
   })

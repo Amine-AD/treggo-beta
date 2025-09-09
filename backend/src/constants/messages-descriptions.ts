@@ -85,7 +85,7 @@ export const MESSAGES = {
     CANNOT_DELETE_SELF: 'You cannot delete your own account',
     ALREADY_EXISTS: 'A user with this email or phone already exists',
     CREATED_BY_NOT_FOUND: 'Creator not found',
-    ORG_OWNER_ALREADY_EXISTS: 'You can not create another org owner',
+    ORG_OWNER_ALREADY_EXISTS: 'You can not create super user',
   },
 
   // Products
@@ -235,7 +235,7 @@ export const DESCRIPTIONS = {
     CANNOT_DELETE_SELF: 'Users cannot delete their own account via API',
     ALREADY_EXISTS: 'User email or phone already exists - unique constraint violation',
     CREATED_BY_NOT_FOUND: 'User specified in createdBy field does not exist',
-    ORG_OWNER_ALREADY_EXISTS: 'User with role org_owner already exists',
+    ORG_OWNER_ALREADY_EXISTS: 'You can not create super user',
   },
 
   // Products

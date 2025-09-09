@@ -1,8 +1,7 @@
 import type { Context, Next } from 'hono'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
-import type { PermissionValue } from '@/constants/permissions'
-import { USER_ROLES } from '@/db/schema/users'
+import { type PermissionValue, USER_ROLES } from '@/constants/permissions'
 
 export const requirePermission = (permissions: PermissionValue[]) => {
   return async (c: Context, next: Next) => {

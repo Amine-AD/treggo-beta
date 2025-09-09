@@ -2,9 +2,9 @@ import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import { insertProductSchema, selectProductSchema, updateProductSchema } from '@/db/schema/products'
+import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
-import IdParamsSchema from '@/lib/id-params'
 import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
@@ -14,11 +14,15 @@ export const list = createRoute({
   tags: ['Products'],
   method: 'get',
   path: '/products',
+  request: {
+    query: querySchema,
+  },
   middleware: [...authMiddleware],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
         data: z.array(selectProductSchema),
+        pagination: paginationSchema,
       }),
       DESCRIPTIONS.PRODUCT.LIST_SUCCESS
     ),
@@ -58,6 +62,10 @@ export const create = createRoute({
     [HttpStatusCodes.CONFLICT]: jsonContent(
       createMessageObjectSchema(MESSAGES.PRODUCT.ALREADY_EXISTS, false),
       DESCRIPTIONS.PRODUCT.ALREADY_EXISTS
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      createMessageObjectSchema(MESSAGES.PRODUCT.NOT_FOUND, false),
+      DESCRIPTIONS.PRODUCT.NOT_FOUND
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
       createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
