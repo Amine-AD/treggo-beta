@@ -1,7 +1,7 @@
+import type { ApiRoutes } from '@ordigo/shared'
 import { hc } from 'hono/client'
-import type { ApiRoutes } from '../../../backend/src/app'
 
-const client = hc<ApiRoutes>('/', {
+const client = hc<ApiRoutes>('/api', {
   fetch: (input: RequestInfo | URL, init?: RequestInit) =>
     fetch(input, {
       ...init,
@@ -11,7 +11,7 @@ const client = hc<ApiRoutes>('/', {
 
 export const loginFn = async (credentials: { identifier: string; password: string }) => {
   try {
-    const res = await client.api.auth.login.$post({
+    const res = await client.auth.login.$post({
       json: credentials,
     })
 

@@ -55,9 +55,9 @@ export const PERMISSIONS = {
     VIEW_OWN: 'view:orders:own',
     UPDATE: 'update:orders',
     UPDATE_OWN: 'update:orders:own',
+    UPDATE_STATE: 'update:orders:state',
     DELETE: 'delete:orders',
     DELETE_OWN: 'delete:orders:own',
-    UPDATE_STATE: 'update:orders:state',
   },
   CUSTOMERS: {
     CREATE: 'create:customers',
@@ -76,8 +76,12 @@ export type PermissionKey = keyof typeof PERMISSIONS extends infer K
     : never
   : never
 
-export type PermissionValue =
-  (typeof PERMISSIONS)[keyof typeof PERMISSIONS][keyof (typeof PERMISSIONS)[keyof typeof PERMISSIONS]]
+// export type PermissionValue =
+//   (typeof PERMISSIONS)[keyof typeof PERMISSIONS][keyof (typeof PERMISSIONS)[keyof typeof PERMISSIONS]]
+
+export type PermissionValue = {
+  [K in keyof typeof PERMISSIONS]: (typeof PERMISSIONS)[K][keyof (typeof PERMISSIONS)[K]]
+}[keyof typeof PERMISSIONS]
 
 // Default permissions for each role - these get saved to user.permissions field
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
@@ -93,34 +97,19 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
 
   [USER_ROLES.ORG_ADMIN]: [
     // Warehouse management
-    PERMISSIONS.WAREHOUSES.CREATE,
-    PERMISSIONS.WAREHOUSES.VIEW,
-    PERMISSIONS.WAREHOUSES.UPDATE,
-    PERMISSIONS.WAREHOUSES.DELETE,
+    ...Object.values(PERMISSIONS.WAREHOUSES),
 
     // Categories
-    PERMISSIONS.CATEGORIES.CREATE,
-    PERMISSIONS.CATEGORIES.VIEW,
-    PERMISSIONS.CATEGORIES.UPDATE,
-    PERMISSIONS.CATEGORIES.DELETE,
+    ...Object.values(PERMISSIONS.CATEGORIES),
 
     // Products
-    PERMISSIONS.PRODUCTS.CREATE,
-    PERMISSIONS.PRODUCTS.VIEW,
-    PERMISSIONS.PRODUCTS.UPDATE,
-    PERMISSIONS.PRODUCTS.DELETE,
+    ...Object.values(PERMISSIONS.PRODUCTS),
 
     // Orders
-    PERMISSIONS.ORDERS.CREATE,
-    PERMISSIONS.ORDERS.VIEW,
-    PERMISSIONS.ORDERS.UPDATE,
-    PERMISSIONS.ORDERS.DELETE,
+    ...Object.values(PERMISSIONS.ORDERS),
 
     // Customers
-    PERMISSIONS.CUSTOMERS.CREATE,
-    PERMISSIONS.CUSTOMERS.VIEW,
-    PERMISSIONS.CUSTOMERS.UPDATE,
-    PERMISSIONS.CUSTOMERS.DELETE,
+    ...Object.values(PERMISSIONS.CUSTOMERS),
 
     // Users (limited)
     PERMISSIONS.USERS.VIEW,

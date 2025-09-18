@@ -12,6 +12,7 @@
   },
 
   "typescript.suggest.completeFunctionCalls": true,
+  "typescript.preferences.useAliasesForRenames": false,
   "typescript.suggest.includeAutomaticOptionalChainCompletions": true,
   "editor.suggestSelection": "first",
   "editor.suggest.insertMode": "insert",

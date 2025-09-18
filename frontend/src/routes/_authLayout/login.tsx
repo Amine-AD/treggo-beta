@@ -114,8 +114,8 @@ function Login() {
         </CardContent>
       </Card>
       <div className='text-balance text-center text-muted-foreground text-xs *:[a]:underline *:[a]:underline-offset-4 *:[a]:hover:text-primary'>
-        By clicking continue, you agree to our <a href='#'>Terms of Service</a> and{' '}
-        <a href='#'>Privacy Policy</a>.
+        By clicking continue, you agree to our <a href='/'>Terms of Service</a> and{' '}
+        <a href='/'>Privacy Policy</a>.
       </div>
     </div>
   )

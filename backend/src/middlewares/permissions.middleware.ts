@@ -15,7 +15,7 @@ export const requirePermission = (permissions: PermissionValue[]) => {
     const allowed =
       user?.permissions &&
       Array.isArray(user.permissions) &&
-      permissions.every((permission) => user.permissions?.includes(permission))
+      permissions.some((permission) => user.permissions?.includes(permission))
 
     if (!allowed) {
       return c.json(

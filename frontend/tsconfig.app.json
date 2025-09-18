@@ -29,14 +29,14 @@
       "@/components/*": ["./src/components/*"],
       "@/hooks/*": ["./src/hooks/*"],
       "@/lib/*": ["./src/lib/*"],
-      "@/schema/*": ["../backend/src/db/schema/*"]
+      "@ordigo/shared": ["../shared/src/index.ts"]
     }
   },
-  "include": [
+  "include": [ 
     "src/**/*",
-    "../backend/src/db/schema/**/*"
+    "../shared/src/**/*",
   ],
   "references": [
-    { "path": "../backend" }
+    { "path": "../shared" }
   ]
 }

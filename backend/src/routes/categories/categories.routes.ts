@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
+import { PERMISSIONS } from '@/constants/permissions'
 import {
   insertCategorySchema,
   selectCategorySchema,
@@ -13,6 +14,7 @@ import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
+import { requirePermission } from '@/middlewares/permissions.middleware'
 
 export const list = createRoute({
   tags: ['Categories'],
@@ -21,7 +23,10 @@ export const list = createRoute({
   request: {
     query: querySchema,
   },
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CATEGORIES.VIEW, PERMISSIONS.CATEGORIES.VIEW_OWN]),
+  ],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
@@ -53,7 +58,7 @@ export const create = createRoute({
   tags: ['Categories'],
   method: 'post',
   path: '/categories',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CATEGORIES.CREATE])],
   request: {
     body: jsonContentRequired(insertCategorySchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
@@ -86,7 +91,10 @@ export const getOne = createRoute({
   tags: ['Categories'],
   method: 'get',
   path: '/categories/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CATEGORIES.VIEW, PERMISSIONS.CATEGORIES.VIEW_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },
@@ -119,7 +127,10 @@ export const update = createRoute({
   tags: ['Categories'],
   method: 'put',
   path: '/categories/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CATEGORIES.UPDATE, PERMISSIONS.CATEGORIES.UPDATE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
     body: jsonContentRequired(updateCategorySchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
@@ -157,7 +168,10 @@ export const remove = createRoute({
   tags: ['Categories'],
   method: 'delete',
   path: '/categories/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CATEGORIES.DELETE, PERMISSIONS.CATEGORIES.DELETE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },

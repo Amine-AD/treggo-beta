@@ -23,7 +23,10 @@ export const list = createRoute({
   request: {
     query: querySchema,
   },
-  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.VIEW])],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CUSTOMERS.VIEW, PERMISSIONS.CUSTOMERS.VIEW_OWN]),
+  ],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
@@ -88,7 +91,10 @@ export const getOne = createRoute({
   tags: ['Customers'],
   method: 'get',
   path: '/customers/{id}',
-  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.VIEW])],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CUSTOMERS.VIEW, PERMISSIONS.CUSTOMERS.VIEW_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },
@@ -121,7 +127,10 @@ export const update = createRoute({
   tags: ['Customers'],
   method: 'put',
   path: '/customers/{id}',
-  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.UPDATE])],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CUSTOMERS.UPDATE, PERMISSIONS.CUSTOMERS.UPDATE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
     body: jsonContentRequired(updateCustomerSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
@@ -159,7 +168,10 @@ export const remove = createRoute({
   tags: ['Customers'],
   method: 'delete',
   path: '/customers/{id}',
-  middleware: [...authMiddleware, requirePermission([PERMISSIONS.CUSTOMERS.DELETE])],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.CUSTOMERS.DELETE, PERMISSIONS.CUSTOMERS.DELETE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },

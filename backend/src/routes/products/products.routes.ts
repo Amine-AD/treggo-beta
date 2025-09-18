@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
+import { PERMISSIONS } from '@/constants/permissions'
 import { insertProductSchema, selectProductSchema, updateProductSchema } from '@/db/schema/products'
 import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
@@ -9,6 +10,7 @@ import jsonContent from '@/lib/json-content'
 import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
+import { requirePermission } from '@/middlewares/permissions.middleware'
 
 export const list = createRoute({
   tags: ['Products'],
@@ -17,7 +19,10 @@ export const list = createRoute({
   request: {
     query: querySchema,
   },
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.PRODUCTS.VIEW, PERMISSIONS.PRODUCTS.VIEW_OWN]),
+  ],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
@@ -49,7 +54,7 @@ export const create = createRoute({
   tags: ['Products'],
   method: 'post',
   path: '/products',
-  middleware: [...authMiddleware],
+  middleware: [...authMiddleware, requirePermission([PERMISSIONS.PRODUCTS.CREATE])],
   request: {
     body: jsonContentRequired(insertProductSchema, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
@@ -86,7 +91,10 @@ export const getOne = createRoute({
   tags: ['Products'],
   method: 'get',
   path: '/products/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.PRODUCTS.VIEW, PERMISSIONS.PRODUCTS.VIEW_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },
@@ -119,7 +127,10 @@ export const update = createRoute({
   tags: ['Products'],
   method: 'put',
   path: '/products/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.PRODUCTS.UPDATE, PERMISSIONS.PRODUCTS.UPDATE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
     body: jsonContentRequired(updateProductSchema, DESCRIPTIONS.COMMON.UPDATE_BODY),
@@ -157,7 +168,10 @@ export const remove = createRoute({
   tags: ['Products'],
   method: 'delete',
   path: '/products/{id}',
-  middleware: [...authMiddleware],
+  middleware: [
+    ...authMiddleware,
+    requirePermission([PERMISSIONS.PRODUCTS.DELETE, PERMISSIONS.PRODUCTS.DELETE_OWN]),
+  ],
   request: {
     params: IdParamsSchema,
   },

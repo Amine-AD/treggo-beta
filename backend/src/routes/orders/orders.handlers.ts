@@ -7,7 +7,14 @@ import { customers, orderItems, orders, products } from '@/db/schema'
 import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
-import type { CreateRoute, GetOneRoute, ListRoute, RemoveRoute, UpdateRoute } from './orders.routes'
+import type {
+  CreateRoute,
+  GetOneRoute,
+  ListRoute,
+  RemoveRoute,
+  UpdateRoute,
+  UpdateStateRoute,
+} from './orders.routes'
 
 export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
@@ -443,13 +450,13 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
 
       // Update order fields if provided
       if (Object.keys(order).length > 0) {
-        const [newOrder] = await tx
+        const [orderUpdated] = await tx
           .update(orders)
           .set({ ...order, createdBy: user.id })
           .where(eq(orders.id, id))
           .returning()
 
-        updatedOrder = { ...updatedOrder, ...newOrder }
+        updatedOrder = { ...updatedOrder, ...orderUpdated }
       }
 
       // Handle order items update if provided
@@ -459,7 +466,7 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
 
         // Insert new order items
         const orderItemsToInsert = items.map((item) => ({
-          orderId: id,
+          orderId: updatedOrder.id,
           productId: item.productId,
           quantity: item.quantity,
         }))
@@ -477,35 +484,51 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
         const allAffectedProductIds = new Set([...currentItemsMap.keys(), ...newItemsMap.keys()])
 
         // Calculate stock changes for all affected products
-        const stockUpdates = []
+        // const stockUpdates = []
 
-        for (const productId of allAffectedProductIds) {
-          const currentQty = currentItemsMap.get(productId) || 0
-          const newQty = newItemsMap.get(productId) || 0
-          const qtyDifference = newQty - currentQty
+        // for (const productId of allAffectedProductIds) {
+        //   const currentQty = currentItemsMap.get(productId) || 0
+        //   const newQty = newItemsMap.get(productId) || 0
+        //   const qtyDifference = newQty - currentQty
 
-          // Add debugging
-          console.info(
-            `Product ${productId}: current=${currentQty}, new=${newQty}, diff=${qtyDifference}`
-          )
+        //   if (qtyDifference !== 0) {
+        //     // The stock should DECREASE when order quantity INCREASES
+        //     // So we subtract the difference (which could be negative)
+        //     const stockUpdate = tx
+        //       .update(products)
+        //       .set({
+        //         quantityInStock: sql`${products.quantityInStock} - (${qtyDifference})`,
+        //       })
+        //       .where(eq(products.id, productId))
 
-          if (qtyDifference !== 0) {
-            // The stock should DECREASE when order quantity INCREASES
-            // So we subtract the difference (which could be negative)
-            const stockUpdate = tx
-              .update(products)
-              .set({
-                quantityInStock: sql`${products.quantityInStock} - (${qtyDifference})`,
-              })
-              .where(eq(products.id, productId))
+        //     stockUpdates.push(stockUpdate)
+        //   }
+        // }
 
-            stockUpdates.push(stockUpdate)
-          }
-        }
+        // if (stockUpdates.length > 0) {
+        //   await Promise.all(stockUpdates)
+        // }
 
-        if (stockUpdates.length > 0) {
-          await Promise.all(stockUpdates)
-        }
+        await Promise.all(
+          Array.from(allAffectedProductIds).flatMap((productId) => {
+            const currentQty = currentItemsMap.get(productId) ?? 0
+            const newQty = newItemsMap.get(productId) ?? 0
+            const qtyDifference = newQty - currentQty
+
+            if (qtyDifference === 0) {
+              return []
+            }
+
+            return [
+              tx
+                .update(products)
+                .set({
+                  quantityInStock: sql`${products.quantityInStock} - (${qtyDifference})`,
+                })
+                .where(eq(products.id, productId)),
+            ]
+          })
+        )
 
         updatedOrder.orderItems = updatedOrderItems
       }
@@ -531,6 +554,62 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
         HttpStatusCodes.CONFLICT
       )
     }
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
+      },
+      HttpStatusCodes.INTERNAL_SERVER_ERROR
+    )
+  }
+}
+
+export const updateState: AppRouteHandler<UpdateStateRoute> = async (c) => {
+  try {
+    const user = c.get('user')
+
+    const { id } = c.req.valid('param')
+
+    const { state } = c.req.valid('json')
+
+    const canUpdateState = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE_STATE)
+
+    if (!canUpdateState) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const existingOrder = await db.query.orders.findFirst({
+      where: eq(orders.id, id),
+      with: {
+        orderItems: true,
+      },
+    })
+
+    if (!existingOrder) {
+      return c.json(
+        {
+          message: MESSAGES.ORDER.NOT_FOUND,
+          success: false,
+        },
+        HttpStatusCodes.NOT_FOUND
+      )
+    }
+
+    const [updatedOrder] = await db
+      .update(orders)
+      .set({ state, deliveredAt: state === 'delivered' ? new Date() : null })
+      .where(eq(orders.id, id))
+      .returning()
+
+    return c.json(updatedOrder, HttpStatusCodes.OK)
+  } catch (error) {
+    console.error('Unexpected error during updating order:', error)
     return c.json(
       {
         message: MESSAGES.COMMON.SERVER_ERROR,
@@ -587,15 +666,15 @@ export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
       )
     }
 
-    if (existingOrder.state === 'delivered') {
-      return c.json(
-        {
-          message: 'Cannot delete delivered orders',
-          success: false,
-        },
-        HttpStatusCodes.BAD_REQUEST
-      )
-    }
+    // if (existingOrder.state === 'delivered') {
+    //   return c.json(
+    //     {
+    //       message: 'Cannot delete delivered orders',
+    //       success: false,
+    //     },
+    //     HttpStatusCodes.BAD_REQUEST
+    //   )
+    // }
 
     await db.transaction(async (tx) => {
       // Delete the order (this should cascade delete orderItems if you have CASCADE setup)
@@ -603,23 +682,34 @@ export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
 
       // Restore stock for all order items
       if (existingOrder.orderItems && existingOrder.orderItems.length > 0) {
-        const stockUpdates = []
+        // const stockUpdates: Promise<any>[] = []
 
-        for (const item of existingOrder.orderItems) {
-          // Add back the quantity to product stock
-          const stockUpdate = tx
-            .update(products)
-            .set({
-              quantityInStock: sql`${products.quantityInStock} + ${item.quantity}`,
-            })
-            .where(eq(products.id, item.productId))
+        // for (const item of existingOrder.orderItems) {
+        //   // Add back the quantity to product stock
+        //   const stockUpdate = tx
+        //     .update(products)
+        //     .set({
+        //       quantityInStock: sql`${products.quantityInStock} + ${item.quantity}`,
+        //     })
+        //     .where(eq(products.id, item.productId))
 
-          stockUpdates.push(stockUpdate)
-        }
+        //   stockUpdates.push(stockUpdate)
+        // }
 
-        if (stockUpdates.length > 0) {
-          await Promise.all(stockUpdates)
-        }
+        // if (stockUpdates.length > 0) {
+        //   await Promise.all(stockUpdates)
+        // }
+
+        await Promise.all(
+          existingOrder.orderItems.map(async (item) => {
+            await tx
+              .update(products)
+              .set({
+                quantityInStock: sql`${products.quantityInStock} + ${item.quantity}`,
+              })
+              .where(eq(products.id, item.productId))
+          })
+        )
       }
     })
 

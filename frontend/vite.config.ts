@@ -20,7 +20,7 @@ export default defineConfig({
       '@/components': path.resolve(import.meta.dirname, './src/components'),
       '@/hooks': path.resolve(import.meta.dirname, './src/hooks'),
       '@/lib': path.resolve(import.meta.dirname, './src/lib'),
-      '@/schema': path.resolve(import.meta.dirname, '../backend/src/db/schema')
+      '@ordigo/shared': path.resolve(import.meta.dirname, '../shared/src/index.ts'),
     }
   },
   server: {

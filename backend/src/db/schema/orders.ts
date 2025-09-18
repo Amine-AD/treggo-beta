@@ -2,6 +2,7 @@ import { createId } from '@paralleldrive/cuid2'
 import { relations } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core'
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-zod'
+import z from 'zod'
 import { customers } from './customers'
 import { products } from './products'
 import { users } from './users'
@@ -109,23 +110,27 @@ export const updateOrderSchema = createUpdateSchema(orders, {
     schema.min(3, 'City must be at least 3 characters').max(100, 'City name is too long').openapi({
       example: 'Anytown',
     }),
-  state: (schema) =>
-    schema
-      .refine((val) => enumOrderState.includes(val), {
-        message: 'Invalid state value',
-      })
-      .openapi({
-        example: 'delivered',
-      }),
-  deliveredAt: (schema) =>
-    schema.openapi({
-      example: new Date().toISOString(),
-    }),
 }).omit({
   id: true,
   createdBy: true,
+  state: true,
+  deliveredAt: true,
   createdAt: true,
   updatedAt: true,
+})
+
+export const updateOrderStateSchema = z.object({
+  state: z
+    .string()
+    .refine((val): val is string => val !== null && val !== undefined, {
+      message: 'State is required',
+    })
+    .refine((val) => enumOrderState.includes(val), {
+      message: 'Invalid state value',
+    })
+    .openapi({
+      example: 'delivered',
+    }),
 })
 
 export const orderItems = sqliteTable(
@@ -174,25 +179,25 @@ export const selectOrderItemSchema = createSelectSchema(orderItems, {
 })
 
 export const insertOrderItemSchema = createInsertSchema(orderItems, {
-  orderId: (schema) => schema.int().positive('Valid order ID is required').openapi({ example: 1 }),
   productId: (schema) =>
     schema.int().positive('Valid product ID is required').openapi({ example: 1 }),
   quantity: (schema) =>
     schema.int().positive('Valid quantity is required').openapi({ example: 10 }),
 }).omit({
   id: true,
+  orderId: true,
   createdAt: true,
   updatedAt: true,
 })
 
 export const updateOrderItemSchema = createUpdateSchema(orderItems, {
-  orderId: (schema) => schema.int().positive('Valid order ID is required').openapi({ example: 1 }),
   productId: (schema) =>
     schema.int().positive('Valid product ID is required').openapi({ example: 1 }),
   quantity: (schema) =>
     schema.int().positive('Valid quantity is required').openapi({ example: 10 }),
 }).omit({
   id: true,
+  orderId: true,
   createdAt: true,
   updatedAt: true,
 })

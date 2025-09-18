@@ -26,7 +26,8 @@
   },
   "workspaces": [
     "frontend",
-    "backend"
+    "backend",
+    "shared"
   ],
   "private": true,
   "keywords": [],

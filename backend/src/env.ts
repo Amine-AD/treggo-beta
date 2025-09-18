@@ -7,13 +7,18 @@ expand(config())
 
 const envSchema = z
   .object({
-    NODE_ENV: z.string().default('development'),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().default(8080),
     DATABASE_URL: z.string(),
     DATABASE_AUTH_TOKEN: z.string().optional(),
     JWT_SECRET: z.string(),
     JWT_REFRESH_SECRET: z.string(),
-    BASE_PATH: z.string().default('/api'),
+    BASE_PATH: z
+      .string()
+      .default('/api')
+      .refine((val) => val.startsWith('/'), {
+        message: 'BASE_PATH must start with "/"',
+      }),
   })
   .refine((input) => {
     if (input.NODE_ENV === 'production') {

@@ -1,10 +1,9 @@
 {
-  "name": "backend",
+  "name": "@ordigo/backend",
   "version": "1.0.0",
   "type": "module",
   "exports": {
-    "./src/db/schema/*": "./src/db/schema/*.js",
-    "./src/db/schema/*.ts": "./src/db/schema/*.ts"
+    "./schema": "./src/exports/schemas.ts"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
