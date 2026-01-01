@@ -18,9 +18,10 @@ export default defineConfig({
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
       '@/components': path.resolve(import.meta.dirname, './src/components'),
-      '@/hooks': path.resolve(import.meta.dirname, './src/hooks'),
       '@/lib': path.resolve(import.meta.dirname, './src/lib'),
-      '@ordigo/shared': path.resolve(import.meta.dirname, '../shared/src/index.ts'),
+      '@/hooks': path.resolve(import.meta.dirname, './src/hooks'),
+      '@/utils': path.resolve(import.meta.dirname, './src/lib/utils'),
+      "@backend": path.resolve(import.meta.dirname, "../backend"),
     }
   },
   server: {

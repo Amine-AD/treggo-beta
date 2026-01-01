@@ -1,9 +1,12 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
-import { loginSchema, selectUserSchema } from '@/db/schema/users'
+import { selectUserSchema } from '@/db/schemas/user-schemas'
+import { loginSchema } from '@/helper/schema-validation'
+import createErrorMessageObjectSchema from '@/lib/create-error-message-object'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'
+import createSuccessMessageObjectSchema from '@/lib/create-success-message-object'
 import jsonContent from '@/lib/json-content'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware, { refreshTokenMiddleware } from '@/middlewares/auth.middleware'
@@ -13,13 +16,12 @@ export const getCurrentUser = createRoute({
   tags: ['Auth'],
   method: 'get',
   path: '/auth/me',
-  summary: 'Get current user',
   description: 'Retrieves the authenticated user information',
   middleware: [...authMiddleware],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
-        data: selectUserSchema,
+        user: selectUserSchema,
       }),
       DESCRIPTIONS.AUTH.USER_RETRIEVED
     ),
@@ -47,14 +49,13 @@ export const login = createRoute({
   tags: ['Auth'],
   method: 'post',
   path: '/auth/login',
-  summary: 'User login',
   description: 'Logs in a user to the application',
   request: {
     body: jsonContentRequired(loginSchema, DESCRIPTIONS.AUTH.LOGIN_BODY),
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.LOGIN_SUCCESS, true),
+      createSuccessMessageObjectSchema(MESSAGES.AUTH.LOGIN_SUCCESS),
       DESCRIPTIONS.AUTH.LOGIN_SUCCESS
     ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
@@ -62,7 +63,7 @@ export const login = createRoute({
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.ACCOUNT_DENIED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.ACCOUNT_DENIED),
       DESCRIPTIONS.AUTH.ACCOUNT_DENIED
     ),
     // [HttpStatusCodes.TOO_MANY_REQUESTS]: jsonContent(
@@ -70,11 +71,11 @@ export const login = createRoute({
     //   'Too many login attempts from this IP - please try again later',
     // ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.INVALID_CREDENTIALS, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.INVALID_CREDENTIALS),
       DESCRIPTIONS.AUTH.INVALID_CREDENTIALS
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
@@ -85,7 +86,6 @@ export const logout = createRoute({
   tags: ['Auth'],
   method: 'post',
   path: '/auth/logout',
-  summary: 'User logout',
   description: 'Logs out a user from the application',
   middleware: [...authMiddleware],
   responses: {
@@ -105,7 +105,6 @@ export const refreshTokenFn = createRoute({
   tags: ['Auth'],
   method: 'post',
   path: '/auth/refresh-token',
-  summary: 'Refresh token',
   description: 'Generates a new access token using a valid refresh token',
   middleware: [refreshTokenMiddleware],
   responses: {

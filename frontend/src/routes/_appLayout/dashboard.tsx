@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
-// @ts-expect-error – TanStack Router file route typing issue
+import { createFileRoute, Link } from '@tanstack/react-router'
+
 export const Route = createFileRoute('/_appLayout/dashboard')({
   component: Dashboard,
 })
@@ -7,6 +7,7 @@ export const Route = createFileRoute('/_appLayout/dashboard')({
 function Dashboard() {
   return (
     <div className='flex flex-1 flex-col gap-4 p-4 pt-0'>
+      <Link to='/categories'>Go to categories</Link>
       <div className='grid auto-rows-min gap-4 md:grid-cols-3'>
         <div className='aspect-video rounded-xl bg-muted' />
         <div className='aspect-video rounded-xl bg-muted' />

@@ -6,12 +6,12 @@ import {
   insertCategorySchema,
   selectCategorySchema,
   updateCategorySchema,
-} from '@/db/schema/categories'
+} from '@/db/schemas/category-schemas'
 import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
+import createErrorMessageObjectSchema from '@/lib/create-error-message-object'
 import createErrorSchema from '@/lib/create-error-schema'
-import createMessageObjectSchema from '@/lib/create-message-object'
+import createSuccessMessageObjectSchema from '@/lib/create-success-message-object'
 import jsonContent from '@/lib/json-content'
-import jsonContentOneOf from '@/lib/json-content-one-of'
 import jsonContentRequired from '@/lib/json-content-required'
 import authMiddleware from '@/middlewares/auth.middleware'
 import { requirePermission } from '@/middlewares/permissions.middleware'
@@ -36,19 +36,19 @@ export const list = createRoute({
       DESCRIPTIONS.CATEGORY.LIST_SUCCESS
     ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
       DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN),
       DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED),
       DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
@@ -69,19 +69,19 @@ export const create = createRoute({
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
     [HttpStatusCodes.CONFLICT]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS, false),
+      createErrorMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS),
       DESCRIPTIONS.CATEGORY.ALREADY_EXISTS
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN),
       DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED),
       DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
@@ -100,24 +100,24 @@ export const getOne = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, DESCRIPTIONS.CATEGORY.GET_ONE_SUCCESS),
-    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
-      createErrorSchema(IdParamsSchema),
-      DESCRIPTIONS.CATEGORY.INVALID_ID
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.NOT_FOUND]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      createErrorMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND),
       DESCRIPTIONS.CATEGORY.NOT_FOUND
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN),
       DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED),
       DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
@@ -137,28 +137,32 @@ export const update = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(selectCategorySchema, DESCRIPTIONS.CATEGORY.UPDATE_SUCCESS),
-    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContentOneOf(
-      [createErrorSchema(updateCategorySchema), createErrorSchema(IdParamsSchema)],
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
+    ),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
+      createErrorSchema(updateCategorySchema),
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
     ),
     [HttpStatusCodes.NOT_FOUND]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      createErrorMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND),
       DESCRIPTIONS.CATEGORY.NOT_FOUND
     ),
     [HttpStatusCodes.CONFLICT]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS, false),
+      createErrorMessageObjectSchema(MESSAGES.CATEGORY.ALREADY_EXISTS),
       DESCRIPTIONS.CATEGORY.ALREADY_EXISTS
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN),
       DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED),
       DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },
@@ -177,27 +181,27 @@ export const remove = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.DELETE_SUCCESS, true),
+      createSuccessMessageObjectSchema(MESSAGES.CATEGORY.DELETE_SUCCESS),
       DESCRIPTIONS.CATEGORY.DELETE_SUCCESS
     ),
-    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
-      createErrorSchema(IdParamsSchema),
-      DESCRIPTIONS.CATEGORY.INVALID_ID
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
+      DESCRIPTIONS.COMMON.BAD_REQUEST
     ),
     [HttpStatusCodes.NOT_FOUND]: jsonContent(
-      createMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND, false),
+      createErrorMessageObjectSchema(MESSAGES.CATEGORY.NOT_FOUND),
       DESCRIPTIONS.CATEGORY.NOT_FOUND
     ),
     [HttpStatusCodes.FORBIDDEN]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.FORBIDDEN),
       DESCRIPTIONS.AUTH.FORBIDDEN
     ),
     [HttpStatusCodes.UNAUTHORIZED]: jsonContent(
-      createMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED, false),
+      createErrorMessageObjectSchema(MESSAGES.AUTH.UNAUTHORIZED),
       DESCRIPTIONS.AUTH.UNAUTHORIZED
     ),
     [HttpStatusCodes.INTERNAL_SERVER_ERROR]: jsonContent(
-      createMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE, false),
+      createErrorMessageObjectSchema(MESSAGES.COMMON.SERVICE_UNAVAILABLE),
       DESCRIPTIONS.COMMON.SERVICE_UNAVAILABLE
     ),
   },

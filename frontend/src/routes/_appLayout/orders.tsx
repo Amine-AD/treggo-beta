@@ -3,7 +3,6 @@ import { PlusIcon } from 'lucide-react'
 import { OrdersTable } from '@/components/pages/orders/table'
 import { Button } from '@/components/ui/button'
 
-// @ts-expect-error – TanStack Router file route typing issue
 export const Route = createFileRoute('/_appLayout/orders')({
   component: Orders,
 })
@@ -18,7 +17,7 @@ function Orders() {
           Create a new order
         </Button>
       </div>
-      <OrdersTable data={[]} />
+      {/* <OrdersTable data={[]} /> */}
     </div>
   )
 }

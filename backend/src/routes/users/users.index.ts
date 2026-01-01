@@ -8,6 +8,7 @@ const userRoutes = createRouter()
   .openapi(routes.create, handlers.create)
   .openapi(routes.getOne, handlers.getOne)
   .openapi(routes.update, handlers.update)
+  .openapi(routes.updateRole, handlers.updateRole)
   .openapi(routes.remove, handlers.remove)
 
 export default userRoutes

@@ -7,8 +7,8 @@ import { MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
 import { customers, products } from '@/db/schema'
-import type { selectOrderItemSchema, selectOrderSchema } from '@/db/schema/orders'
-import type { selectUserSchema } from '@/db/schema/users'
+import type { selectOrderSchema } from '@/db/schemas/order-schemas'
+import type { selectUserSchema } from '@/db/schemas/user-schemas'
 import { hasPermission } from '@/helper/has-permission'
 
 interface ValidationResult {

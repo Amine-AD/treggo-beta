@@ -1,6 +1,6 @@
 import type { ErrorHandler } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
-
+import env from '@/env'
 import { INTERNAL_SERVER_ERROR, OK } from '../constants/http-status-codes'
 
 const onError: ErrorHandler = (err, c) => {
@@ -18,13 +18,13 @@ const onError: ErrorHandler = (err, c) => {
       ? (c.env as { NODE_ENV?: string }).NODE_ENV
       : undefined
 
-  const env = typeof envCandidate === 'string' ? envCandidate : process.env.NODE_ENV
+  const environment = typeof envCandidate === 'string' ? envCandidate : env.NODE_ENV
 
   return c.json(
     {
       message: err.message,
 
-      stack: env === 'production' ? undefined : err.stack,
+      stack: environment === 'production' ? undefined : err.stack,
     },
     statusCode
   )

@@ -13,6 +13,7 @@ const envSchema = z
     DATABASE_AUTH_TOKEN: z.string().optional(),
     JWT_SECRET: z.string(),
     JWT_REFRESH_SECRET: z.string(),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
     BASE_PATH: z
       .string()
       .default('/api')

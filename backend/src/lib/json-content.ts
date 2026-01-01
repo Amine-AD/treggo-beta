@@ -1,4 +1,4 @@
-import type { ZodSchema } from './types'
+import type { ZodSchema } from '@/lib/types'
 
 const jsonContent = <T extends ZodSchema>(schema: T, description: string) => {
   return {

@@ -1,9 +1,10 @@
-import { and, asc, count, eq, like, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, like, type SQL } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
-import { categories, products } from '@/db/schema'
+import { products } from '@/db/schema'
+import { selectProductSchema } from '@/db/schemas/product-schemas'
 import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
@@ -19,7 +20,7 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
     const user = c.get('user')
 
-    const { limit, offset, search } = c.req.valid('query')
+    const { pageSize, page, search } = c.req.valid('query')
 
     const canViewAll = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW)
     const canViewOwn = hasPermission(user.permissions, PERMISSIONS.PRODUCTS.VIEW_OWN)
@@ -48,10 +49,17 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
     // Single query using relational queries
     const productList = await db.query.products.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
-      orderBy: asc(products.createdAt),
-      limit,
-      offset: (offset - 1) * limit,
+      with: {
+        category: {
+          columns: { id: true, name: true },
+        },
+      },
+      orderBy: desc(products.createdAt),
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
     })
+
+    const validatedProducts = productList.map((p) => selectProductSchema.parse(p))
 
     // Get total count for pagination metadata
     const totalResult = await db
@@ -60,18 +68,18 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
 
     const total = Number(totalResult[0]?.count ?? 0)
-    const totalPages = Math.ceil(total / limit)
+    const totalPages = Math.ceil(total / pageSize)
 
     return c.json(
       {
-        data: productList,
+        data: validatedProducts,
         pagination: {
-          page: offset,
-          pageSize: limit,
+          page,
+          pageSize,
           total,
           totalPages,
-          hasNextPage: offset < totalPages,
-          hasPreviousPage: offset > 1,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
         },
       },
       HttpStatusCodes.OK
@@ -104,29 +112,14 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
 
     const product = c.req.valid('json')
 
-    // Check if category exists
-    const [category] = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.id, product.categoryId))
-      .limit(1)
-
-    if (!category) {
-      return c.json(
-        {
-          message: MESSAGES.CATEGORY.NOT_FOUND,
-          success: false,
-        },
-        HttpStatusCodes.NOT_FOUND
-      )
-    }
-
     const [insertedProduct] = await db
       .insert(products)
       .values({ ...product, createdBy: user.id })
       .returning()
 
-    return c.json(insertedProduct, HttpStatusCodes.OK)
+    const validatedProduct = selectProductSchema.parse(insertedProduct)
+
+    return c.json(validatedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during creating product:', error)
     const sqliteError = error as SqliteError
@@ -192,7 +185,9 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       )
     }
 
-    return c.json(product, HttpStatusCodes.OK)
+    const validatedProduct = selectProductSchema.parse(product)
+
+    return c.json(validatedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching product:', error)
     return c.json(
@@ -226,25 +221,6 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       )
     }
 
-    if (product.categoryId) {
-      // Check if category exists
-      const [category] = await db
-        .select()
-        .from(categories)
-        .where(eq(categories.id, product.categoryId))
-        .limit(1)
-
-      if (!category) {
-        return c.json(
-          {
-            message: MESSAGES.CATEGORY.NOT_FOUND,
-            success: false,
-          },
-          HttpStatusCodes.NOT_FOUND
-        )
-      }
-    }
-
     const [existingProduct] = await db.select().from(products).where(eq(products.id, id))
 
     if (!existingProduct) {
@@ -273,7 +249,9 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       .where(eq(products.id, id))
       .returning()
 
-    return c.json(updatedProduct, HttpStatusCodes.OK)
+    const validatedProduct = selectProductSchema.parse(updatedProduct)
+
+    return c.json(validatedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating product:', error)
     const sqliteError = error as SqliteError

@@ -1,44 +1,48 @@
+import { type TProduct } from '@backend/src/db/schemas/product-schemas'
 import type { ColumnDef } from '@tanstack/react-table'
-import { CircleCheckIcon, DotSquareIcon, LoaderIcon } from 'lucide-react'
-import { toast } from 'sonner'
-import { z } from 'zod'
-
+import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Progress } from '@/components/ui/progress'
+import { cn } from '@/lib/utils'
+import { ActionComponent } from './action-component'
 
-const _schema = z.object({
-  id: z.string(),
-  header: z.string(),
-  type: z.string(),
-  status: z.string(),
-  target: z.string(),
-  limit: z.string(),
-  reviewer: z.string(),
-})
+const statusStyle = (val: string) => {
+  switch (val) {
+    case 'published':
+      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
 
-export const columns: ColumnDef<z.infer<typeof _schema>>[] = [
+    case 'draft':
+      return 'bg-slate-500/10 text-slate-600 dark:text-slate-400'
+
+    case 'stopped':
+      return 'bg-red-500/10 text-red-600 dark:text-red-400'
+
+    default:
+      return 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+  }
+}
+
+const stockStyle = (currentStock: number, lowStock: number) => {
+  switch (true) {
+    case currentStock > lowStock:
+      return 'bg-emerald-500'
+
+    case currentStock === lowStock:
+      return 'bg-yellow-500'
+
+    default:
+      return 'bg-destructive'
+  }
+}
+
+export const columns: ColumnDef<TProduct>[] = [
   {
     id: 'select',
     header: ({ table }) => (
       <div className='flex items-center justify-center'>
         <Checkbox
+          aria-label='Select all'
           checked={
             table.getIsAllPageRowsSelected() ||
             (table.getIsSomePageRowsSelected() && 'indeterminate')
@@ -46,18 +50,17 @@ export const columns: ColumnDef<z.infer<typeof _schema>>[] = [
           onCheckedChange={value => {
             table.toggleAllPageRowsSelected(!!value)
           }}
-          aria-label='Select all'
         />
       </div>
     ),
     cell: ({ row }) => (
       <div className='flex items-center justify-center'>
         <Checkbox
+          aria-label='Select row'
           checked={row.getIsSelected()}
           onCheckedChange={value => {
             row.toggleSelected(!!value)
           }}
-          aria-label='Select row'
         />
       </div>
     ),
@@ -65,150 +68,89 @@ export const columns: ColumnDef<z.infer<typeof _schema>>[] = [
     enableHiding: false,
   },
   {
-    accessorKey: 'header',
-    header: 'Header',
+    accessorKey: 'name',
+    header: 'Product name',
     cell: ({ row }) => {
+      const imageUrl = row.original.images?.[0] || '/images/placeholder.png'
       return (
-        <div className='w-32'>
-          <Badge variant='outline' className='text-muted-foreground px-1.5'>
-            {row.original.header}
-          </Badge>
+        <div className='flex w-fit items-center gap-3'>
+          <div className='aspect-square size-10 overflow-hidden rounded-md border border-input bg-muted'>
+            <img alt={row.original.name} className='size-full object-cover' src={imageUrl} />
+          </div>
+          <p className='capitalize'>{row.original.name}</p>
         </div>
       )
     },
     enableHiding: false,
   },
   {
-    accessorKey: 'type',
-    header: 'Section Type',
-    cell: ({ row }) => (
-      <div className='w-32'>
-        <Badge variant='outline' className='text-muted-foreground px-1.5'>
-          {row.original.type}
-        </Badge>
-      </div>
-    ),
+    accessorKey: 'sku',
+    header: 'SKU',
+    cell: ({ row }) => <div className='w-fit'>{row.original.sku}</div>,
   },
   {
-    accessorKey: 'status',
-    header: 'Status',
+    accessorKey: 'barcode',
+    header: 'Barcode',
+    cell: ({ row }) => <div className='w-fit'>{row.original.barcode || '-'}</div>,
+  },
+  {
+    accessorKey: 'categoryId',
+    header: 'Category',
     cell: ({ row }) => (
-      <Badge variant='outline' className='text-muted-foreground px-1.5'>
-        {row.original.status === 'Done' ? (
-          <CircleCheckIcon className='fill-green-500 dark:fill-green-400' />
-        ) : (
-          <LoaderIcon />
-        )}
-        {row.original.status}
+      <Badge className='capitalize' variant={'outline'}>
+        {row.original.categoryId}
       </Badge>
     ),
   },
   {
-    accessorKey: 'target',
-    header: () => <div className='w-full text-right'>Target</div>,
-    cell: ({ row }) => (
-      <form
-        onSubmit={e => {
-          e.preventDefault()
-          toast.promise(new Promise(resolve => setTimeout(resolve, 1000)), {
-            loading: `Saving ${row.original.header}`,
-            success: 'Done',
-            error: 'Error',
-          })
-        }}
-      >
-        <Label htmlFor={`${row.original.id}-target`} className='sr-only'>
-          Target
-        </Label>
-        <Input
-          className='hover:bg-input/30 focus-visible:bg-background dark:hover:bg-input/30 dark:focus-visible:bg-input/30 h-8 w-16 border-transparent bg-transparent text-right shadow-none focus-visible:border dark:bg-transparent'
-          defaultValue={row.original.target}
-          id={`${row.original.id}-target`}
-        />
-      </form>
-    ),
-  },
-  {
-    accessorKey: 'limit',
-    header: () => <div className='w-full text-right'>Limit</div>,
-    cell: ({ row }) => (
-      <form
-        onSubmit={e => {
-          e.preventDefault()
-          toast.promise(new Promise(resolve => setTimeout(resolve, 1000)), {
-            loading: `Saving ${row.original.header}`,
-            success: 'Done',
-            error: 'Error',
-          })
-        }}
-      >
-        <Label htmlFor={`${row.original.id}-limit`} className='sr-only'>
-          Limit
-        </Label>
-        <Input
-          className='hover:bg-input/30 focus-visible:bg-background dark:hover:bg-input/30 dark:focus-visible:bg-input/30 h-8 w-16 border-transparent bg-transparent text-right shadow-none focus-visible:border dark:bg-transparent'
-          defaultValue={row.original.limit}
-          id={`${row.original.id}-limit`}
-        />
-      </form>
-    ),
-  },
-  {
-    accessorKey: 'reviewer',
-    header: 'Reviewer',
+    accessorKey: 'quantityInStock',
+    header: 'Stock',
     cell: ({ row }) => {
-      const isAssigned = row.original.reviewer !== 'Assign reviewer'
+      const currentStock = row.original.quantityInStock
+      const lowStock = row.original.lowStockThreshold
 
-      if (isAssigned) {
-        return row.original.reviewer
-      }
+      const isOutOfStock = currentStock === 0
 
       return (
-        <>
-          <Label htmlFor={`${row.original.id}-reviewer`} className='sr-only'>
-            Reviewer
-          </Label>
-          <Select>
-            <SelectTrigger
-              className='w-38 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate'
-              size='sm'
-              id={`${row.original.id}-reviewer`}
-            >
-              <SelectValue placeholder='Assign reviewer' />
-            </SelectTrigger>
-            <SelectContent align='end'>
-              <SelectItem value='Eddie Lake'>Eddie Lake</SelectItem>
-              <SelectItem value='Jamik Tashpulatov'>
-                Jamik Tashpulatov
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </>
+        <div className='w-32 space-y-1'>
+          <p>
+            {currentStock} unit
+            {isOutOfStock && <span>{` . ${isOutOfStock ? 'Out of Stock' : ''}`}</span>}
+          </p>
+          <Progress
+            className='h-1.5 w-full bg-white/10'
+            indicatorClassName={stockStyle(currentStock, lowStock)}
+            value={currentStock}
+          />
+        </div>
       )
     },
   },
   {
+    accessorKey: 'price',
+    header: 'Price',
+    cell: ({ row }) => {
+      const price = new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD' }).format(
+        row.original.price
+      )
+      return <div className='w-32'>{price}</div>
+    },
+  },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ row }) => {
+      const status = row.original.status
+      return <Badge className={cn('capitalize', statusStyle(status))}>{status}</Badge>
+    },
+  },
+  {
+    accessorKey: 'createdAt',
+    header: 'Created',
+    cell: ({ row }) => <div className='w-32'>{format(new Date(row.original.createdAt), 'PP')}</div>,
+  },
+  {
     id: 'actions',
-    cell: () => (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant='ghost'
-            className='data-[state=open]:bg-muted text-muted-foreground flex size-8'
-            size='icon'
-          >
-            <DotSquareIcon />
-            <span className='sr-only'>Open menu</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-32'>
-          <DropdownMenuItem>Edit</DropdownMenuItem>
-          <DropdownMenuItem>Make a copy</DropdownMenuItem>
-          <DropdownMenuItem>Favorite</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant='destructive'>Delete</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    ),
+    cell: ({ row }) => <ActionComponent product={row.original} />,
   },
 ]

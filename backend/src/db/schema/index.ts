@@ -13,5 +13,3 @@ export {
   users,
   usersRelations,
 } from './users'
-// export { inventories, inventoriesRelations } from './inventories'
-// export { warehouses, warehousesRelations } from './warehouses'

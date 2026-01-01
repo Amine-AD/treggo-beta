@@ -9,7 +9,7 @@ import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
 import db from '@/db'
 import { users } from '@/db/schema'
-import type { selectUserSchema } from '@/db/schema/users'
+import type { selectUserSchema } from '@/db/schemas/user-schemas'
 import env from '@/env'
 
 // Use your existing Drizzle schema for type safety
@@ -35,7 +35,7 @@ export const jwtMiddleware = async (c: Context, next: Next) => {
     if (!accessToken) {
       return c.json(
         {
-          message: 'Authentication token is missing. Please login to access this resource.',
+          message: 'Your login session expired. Please try to login.',
         },
         HttpStatusCodes.UNAUTHORIZED
       )
@@ -51,7 +51,7 @@ export const jwtMiddleware = async (c: Context, next: Next) => {
     if (error instanceof Error && error.message.includes('exp')) {
       return c.json(
         {
-          message: 'Authentication token has expired. Please login again.',
+          message: 'Your login session expired. Please try to login.',
         },
         HttpStatusCodes.UNAUTHORIZED
       )
@@ -59,7 +59,7 @@ export const jwtMiddleware = async (c: Context, next: Next) => {
 
     return c.json(
       {
-        message: 'Invalid authentication token. Please login again.',
+        message: 'Your login session expired. Please try to login.',
       },
       HttpStatusCodes.UNAUTHORIZED
     )
@@ -151,7 +151,7 @@ export const userMiddleware = async (c: Context, next: Next) => {
     if (!payload.userId) {
       return c.json(
         {
-          message: 'Invalid token payload. Please login again.',
+          message: 'Your login session expired. Please try to login.',
         },
         HttpStatusCodes.UNAUTHORIZED
       )

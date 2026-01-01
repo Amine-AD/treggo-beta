@@ -1,8 +1,6 @@
 import { Scalar } from '@scalar/hono-api-reference'
-
+import type { AppOpenAPI } from '@/lib/types'
 import packageJSON from '../../package.json' with { type: 'json' }
-
-import type { AppOpenAPI } from './types'
 
 export default function configureOpenAPI(app: AppOpenAPI) {
   app.doc('/developers/doc', {

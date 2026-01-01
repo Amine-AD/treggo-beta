@@ -1,4 +1,4 @@
-import { and, asc, count, eq, like, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, like, type SQL } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -19,7 +19,7 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
     const user = c.get('user')
 
-    const { limit, offset, search } = c.req.valid('query')
+    const { pageSize, page, search } = c.req.valid('query')
 
     const canViewAll = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW)
     const canViewOwn = hasPermission(user.permissions, PERMISSIONS.CATEGORIES.VIEW_OWN)
@@ -45,12 +45,14 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       conditions.push(searchCondition)
     }
 
+    const isAll = pageSize === -1
+
     // Single query using relational queries
     const categoryList = await db.query.categories.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
-      orderBy: asc(categories.createdAt),
-      limit,
-      offset: (offset - 1) * limit,
+      orderBy: desc(categories.createdAt),
+      limit: isAll ? undefined : pageSize,
+      offset: isAll ? undefined : (page - 1) * pageSize,
     })
 
     // Get total count for pagination metadata
@@ -60,18 +62,18 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
 
     const total = Number(totalResult[0]?.count ?? 0)
-    const totalPages = Math.ceil(total / limit)
+    const totalPages = Math.ceil(total / pageSize)
 
     return c.json(
       {
         data: categoryList,
         pagination: {
-          page: offset,
-          pageSize: limit,
+          page,
+          pageSize,
           total,
           totalPages,
-          hasNextPage: offset < totalPages,
-          hasPreviousPage: offset > 1,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
         },
       },
       HttpStatusCodes.OK

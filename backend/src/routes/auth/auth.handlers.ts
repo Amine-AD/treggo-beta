@@ -4,6 +4,7 @@ import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
 import db from '@/db'
 import { users } from '@/db/schema'
+import { selectUserSchema } from '@/db/schemas/user-schemas'
 import { clearAuthCookies, generateTokens, setAuthCookies } from '@/lib/auth'
 import type { AppRouteHandler } from '@/lib/types'
 import type { GetCurrentUserRoute, LoginRoute, LogoutRoute, RefreshTokenRoute } from './auth.routes'
@@ -31,7 +32,7 @@ export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) =>
     }
 
     // Check if user account is active
-    if (!user.isActive) {
+    if (!user?.isActive) {
       // Clear cookies
       clearAuthCookies(c)
       return c.json(
@@ -45,7 +46,9 @@ export const getCurrentUser: AppRouteHandler<GetCurrentUserRoute> = async (c) =>
 
     const { password: _, ...userWithoutPassword } = user
 
-    return c.json({ data: userWithoutPassword }, HttpStatusCodes.OK)
+    const validatedUser = selectUserSchema.parse(userWithoutPassword)
+
+    return c.json({ user: validatedUser }, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching current user:', error)
     return c.json(
@@ -92,7 +95,7 @@ export const login: AppRouteHandler<LoginRoute> = async (c) => {
       )
     }
 
-    if (!user.isActive) {
+    if (!user?.isActive) {
       return c.json(
         {
           message: MESSAGES.AUTH.ACCOUNT_DENIED,
@@ -158,6 +161,7 @@ export const logout: AppRouteHandler<LogoutRoute> = (c) => {
 // Refresh token handler
 export const refreshTokenFn: AppRouteHandler<RefreshTokenRoute> = async (c) => {
   try {
+    // 1. Get the payload from the current (old) Refresh Token, verified by middleware
     const payload = c.get('jwtPayload') as { userId: number; exp: number; iat: number }
 
     if (!payload?.userId) {
@@ -171,25 +175,27 @@ export const refreshTokenFn: AppRouteHandler<RefreshTokenRoute> = async (c) => {
       )
     }
 
-    // Get user
+    // 2. Get user data and perform necessary checks (isActive)
     const user = await db.query.users.findFirst({
       where: eq(users.id, payload.userId),
     })
 
     if (!user?.isActive) {
-      // Clear cookies
+      // Clear cookies if account is deactivated
       clearAuthCookies(c)
-
       return c.json(
-        { message: MESSAGES.AUTH.UNAUTHORIZED, success: false },
-        HttpStatusCodes.UNAUTHORIZED
+        {
+          message: MESSAGES.AUTH.ACCOUNT_DENIED,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
       )
     }
 
-    // Generate new tokens
+    // 3. Generate new Token and Refresh Token
     const { accessToken, refreshToken } = await generateTokens(user.id)
 
-    // Set HTTP-only cookies for tokens
+    // 4. Set HTTP-only cookies: New Access Token, EXISTING Refresh Token
     setAuthCookies(c, { accessToken, refreshToken })
 
     return c.json(

@@ -1,21 +1,22 @@
-import * as React from 'react'
+import { type TProduct } from '@backend/src/db/schemas/product-schemas'
+import { type TPagination } from '@backend/src/helper/shared-types'
+import { useNavigate } from '@tanstack/react-router'
 import {
+  type ColumnFiltersState,
   flexRender,
   getCoreRowModel,
   getFacetedRowModel,
   getFacetedUniqueValues,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnFiltersState,
+  OnChangeFn,
+  PaginationState,
   type SortingState,
+  useReactTable,
   type VisibilityState,
 } from '@tanstack/react-table'
-import { z } from 'zod'
-
+import * as React from 'react'
 import { DataTablePagination } from '@/components/table/data-table-pagination'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Loader } from '@/components/ui/loader'
 import {
   Table,
   TableBody,
@@ -24,33 +25,49 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-
+import { Route } from '@/routes/_appLayout/products.index'
 import { columns } from './columns'
 import { DataTableToolbar } from './data-table-toolbar'
 
-const _schema = z.object({
-  id: z.string(),
-  header: z.string(),
-  type: z.string(),
-  status: z.string(),
-  target: z.string(),
-  limit: z.string(),
-  reviewer: z.string(),
-})
+export function ProductsTable({
+  data,
+  pagination,
+  isLoading,
+}: {
+  data: TProduct[]
+  pagination: TPagination
+  isLoading: boolean
+}) {
+  const navigate = useNavigate({ from: Route.fullPath })
+  // const search = Route.useSearch()
 
-export function ProductsTable({ data }: { data: z.infer<typeof _schema>[] }) {
   const [rowSelection, setRowSelection] = React.useState({})
-  const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>({})
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    [],
-  )
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [sorting, setSorting] = React.useState<SortingState>([])
 
-  const [pagination, setPagination] = React.useState({
-    pageIndex: 0,
-    pageSize: 10,
-  })
+  const handlePaginationChange = React.useCallback<OnChangeFn<PaginationState>>(
+    updaterOrValue => {
+      const currentState: PaginationState = {
+        pageIndex: pagination.page - 1,
+        pageSize: pagination.pageSize,
+      }
+
+      const newState =
+        typeof updaterOrValue === 'function' ? updaterOrValue(currentState) : updaterOrValue
+
+      // Update URL search params
+      navigate({
+        search: prev => ({
+          ...prev,
+          offset: newState.pageIndex + 1,
+          limit: newState.pageSize,
+        }),
+        replace: true, // Don't clutter browser history
+      })
+    },
+    [navigate, pagination.page, pagination.pageSize]
+  )
 
   const table = useReactTable({
     data,
@@ -60,41 +77,53 @@ export function ProductsTable({ data }: { data: z.infer<typeof _schema>[] }) {
       columnVisibility,
       rowSelection,
       columnFilters,
-      pagination,
+      pagination: {
+        pageIndex: pagination.page - 1,
+        pageSize: pagination.pageSize,
+      },
     },
+    pageCount: pagination.totalPages,
+    manualPagination: true,
+    manualFiltering: true,
+    manualSorting: true,
     getRowId: row => row.id.toString(),
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    onPaginationChange: setPagination,
+    onPaginationChange: handlePaginationChange,
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
     getFacetedRowModel: getFacetedRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
   })
 
   return (
-    <Card>
-      <CardContent>
+    <Card className='relative overflow-hidden py-6'>
+      {isLoading && (
+        <div className='absolute inset-0 z-20 flex items-center justify-center bg-background/50 backdrop-blur-sm'>
+          <Loader />
+        </div>
+      )}
+      <CardHeader>
         <DataTableToolbar table={table} />
-        <div className='overflow-hidden rounded-lg border mt-6 mb-3'>
+      </CardHeader>
+      <CardContent className=' p-0'>
+        <div className='overflow-hidden'>
           <Table>
-            <TableHeader className='bg-muted sticky top-0 z-10'>
+            <TableHeader className='sticky top-0 z-10 bg-muted'>
               {table.getHeaderGroups().map(headerGroup => (
-                <TableRow key={headerGroup.id}>
+                <TableRow className='!border-b-0' key={headerGroup.id}>
                   {headerGroup.headers.map(header => {
                     return (
-                      <TableHead key={header.id} colSpan={header.colSpan}>
+                      <TableHead
+                        className='overflow-hidden text-muted-foreground'
+                        colSpan={header.colSpan}
+                        key={header.id}
+                      >
                         {header.isPlaceholder
                           ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
+                          : flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>
                     )
                   })}
@@ -105,25 +134,20 @@ export function ProductsTable({ data }: { data: z.infer<typeof _schema>[] }) {
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map(row => (
                   <TableRow
-                    data-state={row.getIsSelected() && 'selected'}
                     className='relative z-0'
+                    data-state={row.getIsSelected() && 'selected'}
+                    key={row.id}
                   >
                     {row.getVisibleCells().map(cell => (
                       <TableCell key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext(),
-                        )}
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className='h-24 text-center'
-                  >
+                  <TableCell className='h-24 text-center' colSpan={columns.length}>
                     No results.
                   </TableCell>
                 </TableRow>
@@ -131,8 +155,12 @@ export function ProductsTable({ data }: { data: z.infer<typeof _schema>[] }) {
             </TableBody>
           </Table>
         </div>
-        <DataTablePagination table={table} />
       </CardContent>
+      {(pagination.hasNextPage || pagination.hasPreviousPage) && (
+        <CardFooter>
+          <DataTablePagination isLoading={isLoading} pagination={pagination} table={table} />
+        </CardFooter>
+      )}
     </Card>
   )
 }

@@ -1,6 +1,5 @@
+import { TablerIcon } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { type LucideIcon } from 'lucide-react'
-
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -15,21 +14,23 @@ export function NavOperations({
   items: {
     title: string
     url: string
-    icon: LucideIcon
+    icon: TablerIcon
   }[]
 }) {
   return (
     <SidebarGroup>
-      {/* <SidebarGroupLabel>Platform</SidebarGroupLabel> */}
+      <SidebarGroupLabel className='uppercase'>Main</SidebarGroupLabel>
       <SidebarMenu>
         {items.map(item => (
           <SidebarMenuItem key={item.title}>
-            <SidebarMenuButton asChild tooltip={item.title}>
-              <Link to={item.url}>
-                <item.icon />
-                <span>{item.title}</span>
-              </Link>
-            </SidebarMenuButton>
+            <Link to={item.url}>
+              {({ isActive }) => (
+                <SidebarMenuButton isActive={isActive} tooltip={item.title}>
+                  <item.icon className='!size-5' />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              )}
+            </Link>
           </SidebarMenuItem>
         ))}
       </SidebarMenu>

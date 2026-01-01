@@ -9,7 +9,7 @@ import {
   selectOrderSchema,
   updateOrderSchema,
   updateOrderStateSchema,
-} from '@/db/schema/orders'
+} from '@/db/schemas/order-schemas'
 import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
 import createErrorSchema from '@/lib/create-error-schema'
 import createMessageObjectSchema from '@/lib/create-message-object'

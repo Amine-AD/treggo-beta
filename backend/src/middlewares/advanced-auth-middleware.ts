@@ -6,7 +6,7 @@ import type { z } from 'zod'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import db from '@/db'
 import { users } from '@/db/schema'
-import type { selectUserSchema } from '@/db/schema/users'
+import type { selectUserSchema } from '@/db/schemas/user-schemas'
 import env from '@/env'
 
 // Use your existing Drizzle schema for type safety

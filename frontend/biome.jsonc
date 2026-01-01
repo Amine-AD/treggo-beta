@@ -10,8 +10,16 @@
       "react": "recommended"
     },
     "rules": {
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "options": {
+            "maxAllowedComplexity": 16
+          }
+        }
+      },
       "performance": {
-        "noNamespaceImport": "off"
+        "noNamespaceImport": "off",
+        "noImgElement": "off"
       },
       "nursery": {
         "noNestedComponentDefinitions": "error",

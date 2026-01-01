@@ -5,26 +5,24 @@ import env from '@/env'
 
 // Token expiration times (in seconds)
 const ACCESS_TOKEN_EXPIRES_IN =
-  env.NODE_ENV !== 'development'
-    ? 60 // 60 seconds for testing
+  env.NODE_ENV === 'development'
+    ? 30 * 60 // 5 minutes for testing
     : 15 * 60 // 15 minutes for production
 
 const REFRESH_TOKEN_EXPIRES_IN =
-  env.NODE_ENV !== 'development'
-    ? 3 * 60 // 2 minutes for testing
+  env.NODE_ENV === 'development'
+    ? 40 * 60 // 💡 10 minutes for development/testing
     : 7 * 24 * 60 * 60 // 7 days for production
 
 // Helper function to generate tokens
 export const generateTokens = async (userId: number) => {
   const now = Math.floor(Date.now() / 1000)
   const accessToken = await sign(
-    // { userId, exp: Date.now() + 15 * 60 * 1000 },
-    { userId, iat: now, exp: now + ACCESS_TOKEN_EXPIRES_IN }, // expire after 20 seconds
+    { userId, iat: now, exp: now + ACCESS_TOKEN_EXPIRES_IN },
     env.JWT_SECRET
   )
   const refreshToken = await sign(
-    // { userId, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 },
-    { userId, iat: now, exp: now + REFRESH_TOKEN_EXPIRES_IN }, // expire after 40 seconds
+    { userId, iat: now, exp: now + REFRESH_TOKEN_EXPIRES_IN },
     env.JWT_REFRESH_SECRET
   )
 
@@ -39,12 +37,19 @@ interface AuthTokens {
 const isProduction = env.NODE_ENV === 'production'
 
 export const setAuthCookies = (c: Context, tokens: AuthTokens): void => {
-  // Set access token cookie - MATCHES generateTokens expiration
+  // Calculate the actual expiration date for the cookies based on JWT exp time
+  const nowInMs = Date.now()
+
+  const accessTokenExpiresAt = new Date(nowInMs + ACCESS_TOKEN_EXPIRES_IN * 1000)
+  const refreshTokenExpiresAt = new Date(nowInMs + REFRESH_TOKEN_EXPIRES_IN * 1000)
+
+  // Set access token cookie
   setCookie(c, 'accessToken', tokens.accessToken, {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'Strict',
-    maxAge: ACCESS_TOKEN_EXPIRES_IN, // 15 minutes (matches JWT exp)
+    // maxAge: ACCESS_TOKEN_EXPIRES_IN, // 15 minutes (matches JWT exp)
+    expires: accessTokenExpiresAt,
     path: '/',
   })
 
@@ -53,7 +58,8 @@ export const setAuthCookies = (c: Context, tokens: AuthTokens): void => {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'Strict',
-    maxAge: REFRESH_TOKEN_EXPIRES_IN, // 7 days (matches JWT exp)
+    // maxAge: REFRESH_TOKEN_EXPIRES_IN, // 7 days (matches JWT exp)
+    expires: refreshTokenExpiresAt,
     path: '/',
   })
 }
@@ -63,15 +69,15 @@ export const clearAuthCookies = (c: Context): void => {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'Strict',
-    maxAge: 0,
     path: '/',
+    maxAge: 0,
   })
 
   setCookie(c, 'refreshToken', '', {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'Strict',
-    maxAge: 0,
     path: '/',
+    maxAge: 0,
   })
 }

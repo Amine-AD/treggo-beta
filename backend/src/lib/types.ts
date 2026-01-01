@@ -1,6 +1,7 @@
 import type { OpenAPIHono, RouteConfig, RouteHandler } from '@hono/zod-openapi'
 // import type { Schema } from 'hono'
 import type { JwtVariables } from 'hono/jwt'
+import type { PinoLogger } from 'hono-pino'
 import type {
   ZodArray,
   ZodBoolean,
@@ -12,7 +13,7 @@ import type {
   ZodUnion,
   z,
 } from 'zod'
-import type { selectUserSchema } from '@/db/schema/users'
+import type { selectUserSchema } from '@/db/schemas/user-schemas'
 // import type env from '@/env'
 import type { EnvType } from '@/env'
 
@@ -20,6 +21,7 @@ type User = z.infer<typeof selectUserSchema>
 
 type Variables = JwtVariables & {
   user: User
+  logger: PinoLogger
 }
 
 export interface AppBindings {

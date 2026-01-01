@@ -1,5 +1,5 @@
 {
-  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
   "editor.defaultFormatter": "biomejs.biome",
   "editor.formatOnSave": true,
   "editor.formatOnPaste": true,
@@ -10,13 +10,11 @@
     "source.suppressRule.inline.biome": "never",
     "source.suppressRule.topLevel.biome": "never"
   },
-
   "typescript.suggest.completeFunctionCalls": true,
   "typescript.preferences.useAliasesForRenames": false,
   "typescript.suggest.includeAutomaticOptionalChainCompletions": true,
   "editor.suggestSelection": "first",
   "editor.suggest.insertMode": "insert",
-
   "[typescript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
@@ -37,5 +35,35 @@
   "typescript.suggest.autoImports": true,
   "typescript.suggest.paths": true,
   "typescript.updateImportsOnFileMove.enabled": "always",
-  "typescript.workspaceSymbols.scope": "allOpenProjects"
+  "typescript.workspaceSymbols.scope": "allOpenProjects",
+  "tailwindCSS.experimental.classRegex": [
+    ["clsx\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"],
+    ["cn\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"],
+    ["classNames\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"],
+    ["cva\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"]
+  ],
+  "tailwindCSS.hovers": true,
+  "tailwindCSS.suggestions": true,
+  "tailwindCSS.codeActions": true,
+  "tailwindCSS.showPixelEquivalents": true,
+  "tailwindCSS.emmetCompletions": true,
+  "tailwindCSS.includeLanguages": {
+    "typescriptreact": "javascript",
+    "typescript": "javascript"
+  },
+  "tailwindCSS.classAttributes": ["class", "className"],
+  "tailwindCSS.root": ["frontend"],
+  "tailwindCSS.files.include": ["frontend/**/*.{html,js,jsx,ts,tsx,css}"],
+  "tailwindCSS.projects": [
+    {
+      "folder": "frontend",
+      "files": ["src/**/*.{html,js,jsx,ts,tsx,css}"]
+    }
+  ],
+  "editor.quickSuggestions": {
+    "strings": true,
+    "comments": false,
+    "other": true
+  },
+  "editor.wordBasedSuggestions": "off"
 }

@@ -1,11 +1,4 @@
-export const USER_ROLES = {
-  ORG_OWNER: 'org_owner',
-  ORG_ADMIN: 'org_admin',
-  ORG_SALE: 'org_sale',
-  ORG_DELIVERY: 'org_delivery',
-} as const
-
-export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES]
+import { USER_ROLES } from '@/constants/roles'
 
 export const PERMISSIONS = {
   USERS: {

@@ -1,15 +1,12 @@
 import bcrypt from 'bcrypt'
-import { and, asc, count, eq, like, ne, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, like, ne, type SQL } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  PERMISSIONS,
-  USER_ROLES,
-  type UserRole,
-} from '@/constants/permissions'
+import { DEFAULT_ROLE_PERMISSIONS, PERMISSIONS } from '@/constants/permissions'
+import { USER_ROLES, type UserRole } from '@/constants/roles'
 import db from '@/db'
 import { users } from '@/db/schema'
+import { selectUserSchema } from '@/db/schemas/user-schemas'
 import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
@@ -27,7 +24,7 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
     const user = c.get('user')
 
-    const { limit, offset, search } = c.req.valid('query')
+    const { pageSize, page, search } = c.req.valid('query')
 
     const canViewAll = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW)
     const canViewOwn = hasPermission(user.permissions, PERMISSIONS.USERS.VIEW_OWN)
@@ -56,10 +53,12 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
     // Single query using relational queries
     const userList = await db.query.users.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
-      orderBy: asc(users.createdAt),
-      limit,
-      offset: (offset - 1) * limit,
+      orderBy: desc(users.createdAt),
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
     })
+
+    const validatedUsers = userList.map((p) => selectUserSchema.parse(p))
 
     // Get total count for pagination metadata
     const totalResult = await db
@@ -68,18 +67,18 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
 
     const total = Number(totalResult[0]?.count ?? 0)
-    const totalPages = Math.ceil(total / limit)
+    const totalPages = Math.ceil(total / pageSize)
 
     return c.json(
       {
-        data: userList,
+        data: validatedUsers,
         pagination: {
-          page: offset,
-          pageSize: limit,
+          page,
+          pageSize,
           total,
           totalPages,
-          hasNextPage: offset < totalPages,
-          hasPreviousPage: offset > 1,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
         },
       },
       HttpStatusCodes.OK
@@ -101,17 +100,6 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
     const user = c.get('user')
 
     const data = c.req.valid('json')
-
-    // Can not create super user
-    if (data.role === USER_ROLES.ORG_OWNER) {
-      return c.json(
-        {
-          message: MESSAGES.USER.ORG_OWNER_ALREADY_EXISTS,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
-    }
 
     if (!hasPermission(user.permissions, PERMISSIONS.USERS.CREATE)) {
       return c.json(
@@ -140,7 +128,9 @@ export const create: AppRouteHandler<CreateRoute> = async (c) => {
       })
       .returning()
 
-    return c.json(createdUser, HttpStatusCodes.OK)
+    const validatedUser = selectUserSchema.parse(createdUser)
+
+    return c.json(validatedUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during creating user:', error)
     const sqliteError = error as SqliteError
@@ -204,7 +194,9 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       )
     }
 
-    return c.json(existingUser, HttpStatusCodes.OK)
+    const validatedUser = selectUserSchema.parse(existingUser)
+
+    return c.json(validatedUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching user:', error)
     return c.json(
@@ -266,7 +258,9 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       .where(eq(users.id, id))
       .returning()
 
-    return c.json(updatedUser, HttpStatusCodes.OK)
+    const validatedUser = selectUserSchema.parse(updatedUser)
+
+    return c.json(validatedUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating user:', error)
     const sqliteError = error as SqliteError
@@ -295,19 +289,27 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
 
 export const updateRole: AppRouteHandler<UpdateRoleRoute> = async (c) => {
   try {
+    const user = c.get('user')
+
+    const data = c.req.valid('json') as { role: UserRole }
+
     const { id } = c.req.valid('param')
-    const user = c.req.valid('json') as { role: UserRole }
 
-    // Get default permissions for role
-    const permissions = DEFAULT_ROLE_PERMISSIONS[user.role]
+    const canUpdateRole = hasPermission(user.permissions, PERMISSIONS.USERS.UPDATE_ROLE)
 
-    const userList = await db
-      .update(users)
-      .set({ role: user.role, permissions })
-      .where(eq(users.id, id))
-      .returning()
+    if (!canUpdateRole) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
 
-    if (userList.length === 0) {
+    const [existingUser] = await db.select().from(users).where(eq(users.id, id))
+
+    if (!existingUser) {
       return c.json(
         {
           message: MESSAGES.USER.NOT_FOUND,
@@ -317,9 +319,19 @@ export const updateRole: AppRouteHandler<UpdateRoleRoute> = async (c) => {
       )
     }
 
-    return c.json(userList[0], HttpStatusCodes.OK)
+    const permissions = DEFAULT_ROLE_PERMISSIONS[data.role]
+
+    const [updatedUser] = await db
+      .update(users)
+      .set({ role: data.role, permissions })
+      .where(eq(users.id, id))
+      .returning()
+
+    const validatedUser = selectUserSchema.parse(updatedUser)
+
+    return c.json(validatedUser, HttpStatusCodes.OK)
   } catch (error) {
-    console.error('Unexpected error during updating user:', error)
+    console.error('Unexpected error during updating user role:', error)
     return c.json(
       {
         message: MESSAGES.COMMON.SERVER_ERROR,
@@ -333,15 +345,16 @@ export const updateRole: AppRouteHandler<UpdateRoleRoute> = async (c) => {
 export const updatePermissions: AppRouteHandler<UpdatePermissionsRoute> = async (c) => {
   try {
     const { id } = c.req.valid('param')
+
     const user = c.req.valid('json')
 
-    const userList = await db
+    const [updatedUser] = await db
       .update(users)
       .set({ permissions: user.permissions })
       .where(eq(users.id, id))
       .returning()
 
-    if (userList.length === 0) {
+    if (!updatedUser) {
       return c.json(
         {
           message: MESSAGES.USER.NOT_FOUND,
@@ -351,7 +364,9 @@ export const updatePermissions: AppRouteHandler<UpdatePermissionsRoute> = async 
       )
     }
 
-    return c.json(userList[0], HttpStatusCodes.OK)
+    const validatedUser = selectUserSchema.parse(updatedUser)
+
+    return c.json(validatedUser, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating user:', error)
     return c.json(

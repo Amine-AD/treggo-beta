@@ -1,5 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3 } from '@asteasolutions/zod-to-openapi'
-import type { ZodSchema } from './types'
+import type { ZodSchema } from '@/lib/types'
 
 const oneOf = (schemas: ZodSchema[]) => {
   const registry = new OpenAPIRegistry()

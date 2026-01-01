@@ -1,6 +1,9 @@
-import { notFound, onError } from '@/middlewares'
-import { createRouter } from './create-router'
-import type { AppOpenAPI } from './types'
+import { requestId } from 'hono/request-id'
+import { createRouter } from '@/lib/create-router'
+import type { AppOpenAPI } from '@/lib/types'
+import notFound from '@/middlewares/not-found.middleware'
+import onError from '@/middlewares/on-error.middleware'
+import pinoLogger from '@/middlewares/pino-logger.middleware'
 
 export default function createApp() {
   const app = createRouter()
@@ -14,6 +17,8 @@ export default function createApp() {
   // })
 
   // app.use(requestId()).use(serveEmojiFavicon('📝')).use(pinoLogger())
+  app.use(requestId())
+  app.use(pinoLogger())
 
   app.notFound(notFound)
   app.onError(onError)

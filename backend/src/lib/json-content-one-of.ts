@@ -1,7 +1,7 @@
-import oneOf from './one-of'
-import type { ZodSchema } from './types'
+import oneOf from '@/lib/one-of'
+import type { ZodSchema } from '@/lib/types'
 
-const jsonContentOneOf = (schemas: ZodSchema[], description: string) => {
+const jsonContentOneOf = <T extends ZodSchema[]>(schemas: T, description: string) => {
   return {
     content: {
       'application/json': {
