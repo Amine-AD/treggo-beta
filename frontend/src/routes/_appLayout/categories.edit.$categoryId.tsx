@@ -3,6 +3,7 @@ import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { getCategoryById } from '@/apis/categories'
 import { CategoryForm } from '@/components/pages/categories/forms/CategoryForm'
 import { CategoryFormSkeleton } from '@/components/pages/categories/Skeleton/CategoryFormSkeleton'
+import { guardRoute } from '@/lib/guard-route'
 
 const CategoryHeader = () => (
   <div>
@@ -22,6 +23,7 @@ export const categoryQueryOptions = (categoryId: string) =>
 
 export const Route = createFileRoute('/_appLayout/categories/edit/$categoryId')({
   component: RouteComponent,
+  beforeLoad: guardRoute(['update:categories', 'update:categories:own']),
   loader: async ({ context: { queryClient }, params: { categoryId } }) => {
     const categoryData = await queryClient.ensureQueryData(categoryQueryOptions(categoryId))
     return { category: categoryData }

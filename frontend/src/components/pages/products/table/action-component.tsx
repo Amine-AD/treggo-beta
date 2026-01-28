@@ -1,10 +1,11 @@
-import { type TProduct } from '@backend/src/db/schemas/product-schemas'
+import { type TProductWithCategory } from '@backend/src/db/schemas/product-schemas'
 import { IconDotsVertical, IconEdit, IconFiles, IconTrash } from '@tabler/icons-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useToggle } from '@uidotdev/usehooks'
 import { toast } from 'sonner'
 import { deleteProduct } from '@/apis/products'
+import { Can } from '@/components/can'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,9 +25,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
+import { useCan } from '@/hooks/use-can'
 import { queryClient } from '@/main'
 
-export const ActionComponent = ({ product }: { product: TProduct }) => {
+export const ActionComponent = ({ product }: { product: TProductWithCategory }) => {
+  const { can } = useCan()
+
   const navigate = useNavigate()
 
   const [on, toggle] = useToggle(false)
@@ -35,13 +39,19 @@ export const ActionComponent = ({ product }: { product: TProduct }) => {
     mutationFn: deleteProduct,
     onSuccess: async data => {
       await queryClient.invalidateQueries({ queryKey: ['products'] })
-      toast.success(data.message || 'Product deleted successfully')
+      toast.success(data.message)
       toggle(false)
+    },
+    onError: error => {
+      console.error('Error deleting product:', error)
+      toast.error(error.message)
     },
   })
 
   const handleDelete = async () => {
-    await mutateAsync(product.id.toString())
+    if (can(['delete:products', 'delete:products:own'])) {
+      await mutateAsync(product.id.toString())
+    }
   }
 
   return (
@@ -58,25 +68,31 @@ export const ActionComponent = ({ product }: { product: TProduct }) => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-32'>
-          <DropdownMenuItem
-            onClick={() =>
-              navigate({
-                to: '/products/edit/$productId',
-                params: { productId: product.id.toString() },
-              })
-            }
-          >
-            <IconEdit className='text-current' /> Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <IconFiles className='text-current' />
-            Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
-            <IconTrash />
-            Delete
-          </DropdownMenuItem>
+          <Can permission={['update:products', 'update:products:own']}>
+            <DropdownMenuItem
+              onClick={() =>
+                navigate({
+                  to: '/products/edit/$productId',
+                  params: { productId: product.id.toString() },
+                })
+              }
+            >
+              <IconEdit className='text-current' /> Edit
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['create:products']}>
+            <DropdownMenuItem>
+              <IconFiles className='text-current' />
+              Duplicate
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['delete:products', 'delete:products:own']}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
+              <IconTrash />
+              Delete
+            </DropdownMenuItem>
+          </Can>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={on}>

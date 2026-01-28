@@ -42,6 +42,7 @@ const handleGlobalError = (error: unknown) => {
 
     // 1. Handle 401: Unauthorized (Session Expired)
     if (status === 401) {
+      console.info('401 ====> ', 'Unauthorized: Session may have expired.')
       queryClient.setQueryData(userQueryOptions().queryKey, null)
       toast.error(errorMessage)
       throw router.navigate({ to: '/login', search: { redirect: currentPath } })
@@ -50,11 +51,12 @@ const handleGlobalError = (error: unknown) => {
     // 2. Handle 403: Forbidden
     if (status === 403) {
       console.info('403 ====> ', "Access Denied: You don't have permission for this.")
-      throw router.navigate({ to: '/dashboard' })
+      // throw router.navigate({ to: '/dashboard' })
     }
 
     // 3. Handle 404: Not Found
     if (status === 404) {
+      console.info('404 ====> ', 'Resource Not Found')
       throw notFound()
     }
 
@@ -85,7 +87,7 @@ const handleGlobalError = (error: unknown) => {
 
 // 2. Configure the QueryClient with the type-safe handler
 queryClient.getQueryCache().config.onError = handleGlobalError
-queryClient.getMutationCache().config.onError = handleGlobalError
+// queryClient.getMutationCache().config.onError = handleGlobalError
 
 // Create a new router instance
 const router = createRouter({

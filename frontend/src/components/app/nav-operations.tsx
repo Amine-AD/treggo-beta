@@ -15,13 +15,20 @@ export function NavOperations({
     title: string
     url: string
     icon: TablerIcon
+    hasAccsess: boolean
   }[]
 }) {
+  const links = items.filter(item => item.hasAccsess)
+
+  if (!links.length) {
+    return null
+  }
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel className='uppercase'>Main</SidebarGroupLabel>
       <SidebarMenu>
-        {items.map(item => (
+        {links.map(item => (
           <SidebarMenuItem key={item.title}>
             <Link to={item.url}>
               {({ isActive }) => (

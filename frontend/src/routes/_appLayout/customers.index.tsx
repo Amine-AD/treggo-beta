@@ -14,6 +14,7 @@ import { CustomersTable } from '@/components/pages/customers/table'
 import { TableSkeleton } from '@/components/table-skeleton'
 import { TitleSkeleton } from '@/components/title-skeleton'
 import { Button } from '@/components/ui/button'
+import { guardRoute } from '@/lib/guard-route'
 
 export const customersQueryOptions = (params: FrontendQuerySchema) =>
   queryOptions({
@@ -26,6 +27,7 @@ export const customersQueryOptions = (params: FrontendQuerySchema) =>
 
 export const Route = createFileRoute('/_appLayout/customers/')({
   component: CustomersPage,
+  beforeLoad: guardRoute(['view:customers', 'view:customers:own']),
   validateSearch: frontendQuerySchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context: { queryClient }, deps }) => ({

@@ -1,8 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { CategoryForm } from '@/components/pages/categories/forms/CategoryForm'
+import { guardRoute } from '@/lib/guard-route'
 
 export const Route = createFileRoute('/_appLayout/categories/create')({
   component: RouteComponent,
+  beforeLoad: guardRoute('create:categories'),
 })
 
 function RouteComponent() {

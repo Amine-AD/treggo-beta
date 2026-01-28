@@ -4,7 +4,7 @@ import { MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
 import { products } from '@/db/schema'
-import { selectProductSchema } from '@/db/schemas/product-schemas'
+import { selectProductWithCategorySchema } from '@/db/schemas/product-schemas'
 import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
@@ -51,7 +51,7 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       where: conditions.length > 0 ? and(...conditions) : undefined,
       with: {
         category: {
-          columns: { id: true, name: true },
+          columns: { name: true },
         },
       },
       orderBy: desc(products.createdAt),
@@ -59,7 +59,12 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       offset: (page - 1) * pageSize,
     })
 
-    const validatedProducts = productList.map((p) => selectProductSchema.parse(p))
+    const validatedProducts = productList.map((p) =>
+      selectProductWithCategorySchema.parse({
+        ...p,
+        categoryName: p.category.name,
+      })
+    )
 
     // Get total count for pagination metadata
     const totalResult = await db
@@ -86,56 +91,6 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
     )
   } catch (error) {
     console.error('Unexpected error during fetching products:', error)
-    return c.json(
-      {
-        message: MESSAGES.COMMON.SERVER_ERROR,
-        success: false,
-      },
-      HttpStatusCodes.INTERNAL_SERVER_ERROR
-    )
-  }
-}
-
-export const create: AppRouteHandler<CreateRoute> = async (c) => {
-  try {
-    const user = c.get('user')
-
-    if (!hasPermission(user.permissions, PERMISSIONS.PRODUCTS.CREATE)) {
-      return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
-    }
-
-    const product = c.req.valid('json')
-
-    const [insertedProduct] = await db
-      .insert(products)
-      .values({ ...product, createdBy: user.id })
-      .returning()
-
-    const validatedProduct = selectProductSchema.parse(insertedProduct)
-
-    return c.json(validatedProduct, HttpStatusCodes.OK)
-  } catch (error) {
-    console.error('Unexpected error during creating product:', error)
-    const sqliteError = error as SqliteError
-    if (
-      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
-    ) {
-      const field = parseUniqueField(sqliteError)
-      return c.json(
-        {
-          message: `${field ?? 'field'} already exists`,
-          success: false,
-        },
-        HttpStatusCodes.CONFLICT
-      )
-    }
     return c.json(
       {
         message: MESSAGES.COMMON.SERVER_ERROR,
@@ -173,6 +128,11 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
 
     const product = await db.query.products.findFirst({
       where: and(...conditions),
+      with: {
+        category: {
+          columns: { name: true },
+        },
+      },
     })
 
     if (!product) {
@@ -185,11 +145,88 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       )
     }
 
-    const validatedProduct = selectProductSchema.parse(product)
+    const validatedProduct = selectProductWithCategorySchema.parse({
+      ...product,
+      categoryName: product.category.name,
+    })
 
     return c.json(validatedProduct, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching product:', error)
+    return c.json(
+      {
+        message: MESSAGES.COMMON.SERVER_ERROR,
+        success: false,
+      },
+      HttpStatusCodes.INTERNAL_SERVER_ERROR
+    )
+  }
+}
+
+export const create: AppRouteHandler<CreateRoute> = async (c) => {
+  try {
+    const user = c.get('user')
+
+    if (!hasPermission(user.permissions, PERMISSIONS.PRODUCTS.CREATE)) {
+      return c.json(
+        {
+          message: MESSAGES.AUTH.FORBIDDEN,
+          success: false,
+        },
+        HttpStatusCodes.FORBIDDEN
+      )
+    }
+
+    const product = c.req.valid('json')
+
+    const result = await db.transaction(async (tx) => {
+      const [insertedProduct] = await tx
+        .insert(products)
+        .values({ ...product, createdBy: user.id })
+        .returning()
+
+      return await tx.query.products.findFirst({
+        where: eq(products.id, insertedProduct.id),
+        with: {
+          category: {
+            columns: { name: true },
+          },
+        },
+      })
+    })
+
+    if (!result) {
+      return c.json(
+        {
+          message: MESSAGES.COMMON.SERVER_ERROR,
+          success: false,
+        },
+        HttpStatusCodes.INTERNAL_SERVER_ERROR
+      )
+    }
+
+    const validatedProduct = selectProductWithCategorySchema.parse({
+      ...result,
+      categoryName: result.category.name,
+    })
+
+    return c.json(validatedProduct, HttpStatusCodes.OK)
+  } catch (error) {
+    console.error('Unexpected error during creating product:', error)
+    const sqliteError = error as SqliteError
+    if (
+      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    ) {
+      const field = parseUniqueField(sqliteError)
+      return c.json(
+        {
+          message: `${field ?? 'field'} already exists`,
+          success: false,
+        },
+        HttpStatusCodes.CONFLICT
+      )
+    }
     return c.json(
       {
         message: MESSAGES.COMMON.SERVER_ERROR,
@@ -221,7 +258,14 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       )
     }
 
-    const [existingProduct] = await db.select().from(products).where(eq(products.id, id))
+    const existingProduct = await db.query.products.findFirst({
+      where: eq(products.id, id),
+      with: {
+        category: {
+          columns: { name: true },
+        },
+      },
+    })
 
     if (!existingProduct) {
       return c.json(
@@ -249,7 +293,10 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       .where(eq(products.id, id))
       .returning()
 
-    const validatedProduct = selectProductSchema.parse(updatedProduct)
+    const validatedProduct = selectProductWithCategorySchema.parse({
+      ...updatedProduct,
+      categoryName: existingProduct.category.name,
+    })
 
     return c.json(validatedProduct, HttpStatusCodes.OK)
   } catch (error) {

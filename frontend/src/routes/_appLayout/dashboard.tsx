@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { guardRoute } from '@/lib/guard-route'
 
 export const Route = createFileRoute('/_appLayout/dashboard')({
   component: Dashboard,
+  beforeLoad: guardRoute('view:dashboard'),
 })
 
 function Dashboard() {

@@ -1,4 +1,4 @@
-import { type TCategory } from '@backend/src/db/schemas/category-schemas'
+import { type TOrderWithItemsAndCustomerSelect } from '@backend/src/db/schemas/order-schemas'
 import { type TPagination } from '@backend/src/helper/shared-types'
 import { useNavigate } from '@tanstack/react-router'
 import {
@@ -25,16 +25,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Route } from '@/routes/_appLayout/categories.index'
+import { Route } from '@/routes/_appLayout/orders.index'
 import { columns } from './columns'
 import { DataTableToolbar } from './data-table-toolbar'
 
-export function CategoriesTable({
+export function OrdersTable({
   data,
   pagination,
   isLoading,
 }: {
-  data: TCategory[]
+  data: TOrderWithItemsAndCustomerSelect[]
   pagination: TPagination
   isLoading: boolean
 }) {
@@ -106,7 +106,7 @@ export function CategoriesTable({
         </div>
       )}
       <CardHeader>
-        <DataTableToolbar isLoading={isLoading} table={table} />
+        <DataTableToolbar table={table} />
       </CardHeader>
       <CardContent className=' p-0'>
         <div className='overflow-hidden'>

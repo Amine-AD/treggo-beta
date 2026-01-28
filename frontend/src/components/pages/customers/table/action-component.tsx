@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useToggle } from '@uidotdev/usehooks'
 import { toast } from 'sonner'
 import { deleteCustomer } from '@/apis/customers'
+import { Can } from '@/components/can'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,9 +25,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
+import { useCan } from '@/hooks/use-can'
 import { queryClient } from '@/main'
 
 export const ActionComponent = ({ customer }: { customer: TCustomer }) => {
+  const { can } = useCan()
+
   const navigate = useNavigate()
 
   const [on, toggle] = useToggle(false)
@@ -38,10 +42,16 @@ export const ActionComponent = ({ customer }: { customer: TCustomer }) => {
       toast.success(data.message || 'Customer deleted successfully')
       toggle(false)
     },
+    onError: error => {
+      console.error('Error deleting customer:', error)
+      toast.error(error.message)
+    },
   })
 
   const handleDelete = async () => {
-    await mutateAsync(customer.id.toString())
+    if (can(['delete:customers', 'delete:customers:own'])) {
+      await mutateAsync(customer.id.toString())
+    }
   }
 
   return (
@@ -58,25 +68,31 @@ export const ActionComponent = ({ customer }: { customer: TCustomer }) => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-32'>
-          <DropdownMenuItem
-            onClick={() =>
-              navigate({
-                to: '/customers/edit/$customerId',
-                params: { customerId: customer.id.toString() },
-              })
-            }
-          >
-            <IconEdit className='text-current' /> Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <IconFiles className='text-current' />
-            Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
-            <IconTrash />
-            Delete
-          </DropdownMenuItem>
+          <Can permission={['update:customers', 'update:customers:own']}>
+            <DropdownMenuItem
+              onClick={() =>
+                navigate({
+                  to: '/customers/edit/$customerId',
+                  params: { customerId: customer.id.toString() },
+                })
+              }
+            >
+              <IconEdit className='text-current' /> Edit
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['create:customers']}>
+            <DropdownMenuItem>
+              <IconFiles className='text-current' />
+              Duplicate
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['delete:customers', 'delete:customers:own']}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
+              <IconTrash />
+              Delete
+            </DropdownMenuItem>
+          </Can>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={on}>

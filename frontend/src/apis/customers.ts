@@ -1,5 +1,6 @@
 import { TCustomerInsert, TCustomerUpdate } from '@backend/src/db/schemas/customer-schemas'
 import { type FrontendQuerySchema } from '@backend/src/helper/schema-validation'
+import { ApiError, ValidationError } from '@/lib/api-error-utils'
 import { clientApi } from '@/lib/client-api'
 
 export const getCustomers = async ({ pageSize, page, search }: FrontendQuerySchema) => {
@@ -14,7 +15,8 @@ export const getCustomers = async ({ pageSize, page, search }: FrontendQuerySche
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -30,7 +32,8 @@ export const getCustomerById = async (id: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -46,7 +49,13 @@ export const createCustomer = async (customer: TCustomerInsert) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -69,7 +78,13 @@ export const updateCustomer = async ({
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -85,7 +100,8 @@ export const deleteCustomer = async (customerId: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()

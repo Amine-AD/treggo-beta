@@ -1,5 +1,6 @@
 import { TUserInsert, TUserUpdate } from '@backend/src/db/schemas/user-schemas'
 import { type FrontendQuerySchema } from '@backend/src/helper/schema-validation'
+import { ApiError, ValidationError } from '@/lib/api-error-utils'
 import { clientApi } from '@/lib/client-api'
 
 export const getUsers = async ({ pageSize, page, search }: FrontendQuerySchema) => {
@@ -14,7 +15,8 @@ export const getUsers = async ({ pageSize, page, search }: FrontendQuerySchema) 
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -30,7 +32,8 @@ export const getUserById = async (id: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -46,7 +49,13 @@ export const createUser = async (user: TUserInsert) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -63,7 +72,13 @@ export const updateUser = async ({ user, userId }: { user: TUserUpdate; userId: 
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -79,7 +94,8 @@ export const deleteUser = async (userId: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()

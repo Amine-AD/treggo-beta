@@ -1,6 +1,9 @@
-import { USER_ROLES } from '@/constants/roles'
+import { USER_ROLES } from './roles'
 
 export const PERMISSIONS = {
+  DASHBOARD: {
+    VIEW: 'view:dashboard',
+  },
   USERS: {
     CREATE: 'create:users',
     VIEW: 'view:users',
@@ -13,25 +16,15 @@ export const PERMISSIONS = {
     UPDATE_ROLE: 'update:users:role',
     UPDATE_PERMISSIONS: 'update:users:permissions',
   },
-  WAREHOUSES: {
-    CREATE: 'create:warehouses',
-    VIEW: 'view:warehouses',
-    VIEW_OWN: 'view:warehouses:own',
-    UPDATE: 'update:warehouses',
-    UPDATE_OWN: 'update:warehouses:own',
-    DELETE: 'delete:warehouses',
-    DELETE_OWN: 'delete:warehouses:own',
-    FILTER: 'filter:warehouses:products',
-  },
   CATEGORIES: {
     CREATE: 'create:categories',
     VIEW: 'view:categories',
     VIEW_OWN: 'view:categories:own',
+    SEARCH: 'search:categories',
     UPDATE: 'update:categories',
     UPDATE_OWN: 'update:categories:own',
     DELETE: 'delete:categories',
     DELETE_OWN: 'delete:categories:own',
-    FILTER: 'filter:categories:products',
   },
   PRODUCTS: {
     CREATE: 'create:products',
@@ -56,6 +49,7 @@ export const PERMISSIONS = {
     CREATE: 'create:customers',
     VIEW: 'view:customers',
     VIEW_OWN: 'view:customers:own',
+    SEARCH: 'search:customers',
     UPDATE: 'update:customers',
     UPDATE_OWN: 'update:customers:own',
     DELETE: 'delete:customers',
@@ -76,22 +70,23 @@ export type PermissionValue = {
   [K in keyof typeof PERMISSIONS]: (typeof PERMISSIONS)[K][keyof (typeof PERMISSIONS)[K]]
 }[keyof typeof PERMISSIONS]
 
+export const ALL_PERMISSIONS: PermissionValue[] = Object.values(PERMISSIONS).flatMap(
+  (modulePermissions) => Object.values(modulePermissions)
+)
+
 // Default permissions for each role - these get saved to user.permissions field
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
   [USER_ROLES.ORG_OWNER]: [
     // Super admin gets all permissions
-    ...Object.values(PERMISSIONS.WAREHOUSES),
     ...Object.values(PERMISSIONS.CATEGORIES),
     ...Object.values(PERMISSIONS.PRODUCTS),
     ...Object.values(PERMISSIONS.ORDERS),
     ...Object.values(PERMISSIONS.CUSTOMERS),
     ...Object.values(PERMISSIONS.USERS),
+    ...Object.values(PERMISSIONS.DASHBOARD),
   ] as PermissionValue[],
 
   [USER_ROLES.ORG_ADMIN]: [
-    // Warehouse management
-    ...Object.values(PERMISSIONS.WAREHOUSES),
-
     // Categories
     ...Object.values(PERMISSIONS.CATEGORIES),
 
@@ -104,6 +99,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
     // Customers
     ...Object.values(PERMISSIONS.CUSTOMERS),
 
+    // Dashboard
+    ...Object.values(PERMISSIONS.DASHBOARD),
+
     // Users (limited)
     PERMISSIONS.USERS.VIEW,
     PERMISSIONS.USERS.CREATE,
@@ -112,10 +110,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
 
   [USER_ROLES.ORG_SALE]: [
     // Categories
-    PERMISSIONS.CATEGORIES.FILTER,
-
-    // Warehouses
-    PERMISSIONS.WAREHOUSES.FILTER,
+    PERMISSIONS.CATEGORIES.SEARCH,
 
     // Products
     PERMISSIONS.PRODUCTS.VIEW,
@@ -126,7 +121,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionValue[]> = {
     PERMISSIONS.ORDERS.UPDATE_OWN,
 
     // Customers
-    PERMISSIONS.CUSTOMERS.VIEW,
+    PERMISSIONS.CUSTOMERS.SEARCH,
+    PERMISSIONS.CUSTOMERS.CREATE,
   ] as PermissionValue[],
 
   [USER_ROLES.ORG_DELIVERY]: [

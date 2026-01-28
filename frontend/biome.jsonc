@@ -54,7 +54,8 @@
         "useImportType": "off",
         "noNegationElse": "off",
         "useBlockStatements": "off",
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "noNestedTernary": "off"
       },
       "a11y": {
         "noAccessKey": "error",

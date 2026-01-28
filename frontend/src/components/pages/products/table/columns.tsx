@@ -1,4 +1,4 @@
-import { type TProduct } from '@backend/src/db/schemas/product-schemas'
+import { type TProductWithCategory } from '@backend/src/db/schemas/product-schemas'
 import type { ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +13,7 @@ const statusStyle = (val: string) => {
       return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
 
     case 'draft':
-      return 'bg-slate-500/10 text-slate-600 dark:text-slate-400'
+      return 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
 
     case 'stopped':
       return 'bg-red-500/10 text-red-600 dark:text-red-400'
@@ -36,7 +36,7 @@ const stockStyle = (currentStock: number, lowStock: number) => {
   }
 }
 
-export const columns: ColumnDef<TProduct>[] = [
+export const columns: ColumnDef<TProductWithCategory>[] = [
   {
     id: 'select',
     header: ({ table }) => (
@@ -74,19 +74,17 @@ export const columns: ColumnDef<TProduct>[] = [
       const imageUrl = row.original.images?.[0] || '/images/placeholder.png'
       return (
         <div className='flex w-fit items-center gap-3'>
-          <div className='aspect-square size-10 overflow-hidden rounded-md border border-input bg-muted'>
+          <div className='aspect-square size-11 overflow-hidden rounded-sm border border-input bg-muted'>
             <img alt={row.original.name} className='size-full object-cover' src={imageUrl} />
           </div>
-          <p className='capitalize'>{row.original.name}</p>
+          <div className='space-y-1'>
+            <p className='capitalize'>{row.original.name}</p>
+            <p className='text-muted-foreground'>{row.original.sku}</p>
+          </div>
         </div>
       )
     },
     enableHiding: false,
-  },
-  {
-    accessorKey: 'sku',
-    header: 'SKU',
-    cell: ({ row }) => <div className='w-fit'>{row.original.sku}</div>,
   },
   {
     accessorKey: 'barcode',
@@ -94,11 +92,11 @@ export const columns: ColumnDef<TProduct>[] = [
     cell: ({ row }) => <div className='w-fit'>{row.original.barcode || '-'}</div>,
   },
   {
-    accessorKey: 'categoryId',
+    accessorKey: 'categoryName',
     header: 'Category',
     cell: ({ row }) => (
-      <Badge className='capitalize' variant={'outline'}>
-        {row.original.categoryId}
+      <Badge className='text-muted-foreground capitalize' variant={'secondary'}>
+        {row.original.categoryName}
       </Badge>
     ),
   },

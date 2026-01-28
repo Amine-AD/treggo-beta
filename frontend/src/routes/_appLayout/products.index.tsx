@@ -14,6 +14,7 @@ import { ProductsTable } from '@/components/pages/products/table'
 import { TableSkeleton } from '@/components/table-skeleton'
 import { TitleSkeleton } from '@/components/title-skeleton'
 import { Button } from '@/components/ui/button'
+import { guardRoute } from '@/lib/guard-route'
 
 export const productsQueryOptions = (params: FrontendQuerySchema) =>
   queryOptions({
@@ -26,6 +27,7 @@ export const productsQueryOptions = (params: FrontendQuerySchema) =>
 
 export const Route = createFileRoute('/_appLayout/products/')({
   component: ProductsPage,
+  beforeLoad: guardRoute(['view:products', 'view:products:own']),
   validateSearch: frontendQuerySchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context: { queryClient }, deps }) => ({

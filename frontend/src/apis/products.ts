@@ -1,5 +1,6 @@
 import { type TProductInsert, type TProductUpdate } from '@backend/src/db/schemas/product-schemas'
 import { type FrontendQuerySchema } from '@backend/src/helper/schema-validation'
+import { ApiError, ValidationError } from '@/lib/api-error-utils'
 import { clientApi } from '@/lib/client-api'
 
 export const getProducts = async ({ pageSize, page, search }: FrontendQuerySchema) => {
@@ -14,7 +15,8 @@ export const getProducts = async ({ pageSize, page, search }: FrontendQuerySchem
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -30,7 +32,8 @@ export const getProductById = async (id: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -46,7 +49,13 @@ export const createProduct = async (product: TProductInsert) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -69,7 +78,13 @@ export const updateProduct = async ({
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -80,15 +95,14 @@ export const updateProduct = async ({
 export const deleteProduct = async (productId: string) => {
   await new Promise(resolve => setTimeout(resolve, 2000))
 
-  const res = await clientApi.categories[':id'].$delete({
+  const res = await clientApi.products[':id'].$delete({
     param: { id: productId },
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
-  const data = await res.json()
-
-  return data
+  return await res.json()
 }

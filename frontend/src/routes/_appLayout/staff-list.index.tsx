@@ -14,6 +14,7 @@ import { StaffListTable } from '@/components/pages/staff/table'
 import { TableSkeleton } from '@/components/table-skeleton'
 import { TitleSkeleton } from '@/components/title-skeleton'
 import { Button } from '@/components/ui/button'
+import { guardRoute } from '@/lib/guard-route'
 
 export const staffQueryOptions = (params: FrontendQuerySchema) =>
   queryOptions({
@@ -26,6 +27,7 @@ export const staffQueryOptions = (params: FrontendQuerySchema) =>
 
 export const Route = createFileRoute('/_appLayout/staff-list/')({
   component: StaffPage,
+  beforeLoad: guardRoute(['view:users', 'view:users:own']),
   validateSearch: frontendQuerySchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context: { queryClient }, deps }) => ({

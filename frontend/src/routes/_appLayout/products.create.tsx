@@ -1,8 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ProductForm } from '@/components/pages/products/forms/ProductForm'
+import { guardRoute } from '@/lib/guard-route'
 
 export const Route = createFileRoute('/_appLayout/products/create')({
   component: RouteComponent,
+  beforeLoad: guardRoute('create:products'),
 })
 
 function RouteComponent() {

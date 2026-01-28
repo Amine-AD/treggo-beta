@@ -25,7 +25,11 @@ export const list = createRoute({
   },
   middleware: [
     ...authMiddleware,
-    requirePermission([PERMISSIONS.CUSTOMERS.VIEW, PERMISSIONS.CUSTOMERS.VIEW_OWN]),
+    requirePermission([
+      PERMISSIONS.CUSTOMERS.VIEW,
+      PERMISSIONS.CUSTOMERS.VIEW_OWN,
+      PERMISSIONS.CUSTOMERS.SEARCH,
+    ]),
   ],
   responses: {
     [HttpStatusCodes.OK]: jsonContent(

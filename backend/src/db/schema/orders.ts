@@ -5,10 +5,6 @@ import { customers } from './customers'
 import { products } from './products'
 import { users } from './users'
 
-export const enumOrderState = ['pending', 'in progress', 'prepared', 'delivered', 'canceled']
-
-export type OrderState = (typeof enumOrderState)[number]
-
 export const orders = sqliteTable(
   'orders',
   {
@@ -24,8 +20,8 @@ export const orders = sqliteTable(
     customerId: integer('customer_id')
       .references(() => customers.id)
       .notNull(),
-    state: text('state').default('pending'),
-    deliveredAt: integer('delivered_at', { mode: 'timestamp' }),
+    status: text('status').notNull().default('pending'),
+    deliveredAt: integer('delivered_at', { mode: 'timestamp' }).$defaultFn(() => new Date()),
     address: text('address').notNull(),
     city: text('city').notNull(),
     createdAt: integer('created_at', { mode: 'timestamp' })
@@ -42,7 +38,7 @@ export const orders = sqliteTable(
     // Helpful indexes
     index('orders_created_by_idx').on(t.createdBy),
     index('orders_customer_id_idx').on(t.customerId),
-    index('orders_state_idx').on(t.state),
+    index('orders_status_idx').on(t.status),
   ]
 )
 

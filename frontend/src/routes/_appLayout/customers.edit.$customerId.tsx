@@ -3,6 +3,7 @@ import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { getCustomerById } from '@/apis/customers'
 import { CustomerForm } from '@/components/pages/customers/forms/CustomerForm'
 import { CustomerFormSkeleton } from '@/components/pages/customers/Skeleton/CustomerFormSkeleton'
+import { guardRoute } from '@/lib/guard-route'
 
 const CustomerHeader = () => (
   <div>
@@ -22,6 +23,7 @@ export const customerQueryOptions = (customerId: string) =>
 
 export const Route = createFileRoute('/_appLayout/customers/edit/$customerId')({
   component: RouteComponent,
+  beforeLoad: guardRoute(['update:customers', 'update:customers:own']),
   loader: async ({ context: { queryClient }, params: { customerId } }) => {
     const customerData = await queryClient.ensureQueryData(customerQueryOptions(customerId))
     return { customer: customerData }

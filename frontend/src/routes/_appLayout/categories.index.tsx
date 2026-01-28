@@ -8,12 +8,14 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { getCategories } from '@/apis/categories'
 import { ButtonSkeleton } from '@/components/button-skeleton'
+import { Can } from '@/components/can'
 import { EmptyState } from '@/components/empty-state'
 import { ErrorComponent } from '@/components/error-component'
 import { CategoriesTable } from '@/components/pages/categories/table'
 import { TableSkeleton } from '@/components/table-skeleton'
 import { TitleSkeleton } from '@/components/title-skeleton'
 import { Button } from '@/components/ui/button'
+import { guardRoute } from '@/lib/guard-route'
 
 export const categoriesQueryOptions = (params: FrontendQuerySchema) =>
   queryOptions({
@@ -26,6 +28,7 @@ export const categoriesQueryOptions = (params: FrontendQuerySchema) =>
 
 export const Route = createFileRoute('/_appLayout/categories/')({
   component: CategoriesPage,
+  beforeLoad: guardRoute(['view:categories', 'view:categories:own']),
   validateSearch: frontendQuerySchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context: { queryClient }, deps }) => ({
@@ -82,12 +85,14 @@ function CategoriesPage() {
     <div className='space-y-6'>
       <div className='flex items-center justify-between'>
         <h1 className='font-medium text-2xl'>Categories List</h1>
-        <Button asChild>
-          <Link to='/categories/create'>
-            <PlusIcon />
-            Create a category
-          </Link>
-        </Button>
+        <Can permission={['create:categories']}>
+          <Button asChild>
+            <Link to='/categories/create'>
+              <PlusIcon />
+              Create a category
+            </Link>
+          </Button>
+        </Can>
       </div>
       <CategoriesTable data={data.data} isLoading={isFetching} pagination={data.pagination} />
     </div>

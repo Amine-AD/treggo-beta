@@ -4,6 +4,7 @@ import {
 } from '@backend/src/db/schemas/category-schemas'
 import { type FrontendQuerySchema } from '@backend/src/helper/schema-validation'
 import { useQuery } from '@tanstack/react-query'
+import { ApiError, ValidationError } from '@/lib/api-error-utils'
 import { clientApi } from '@/lib/client-api'
 
 export const getCategories = async ({ pageSize, page, search }: FrontendQuerySchema) => {
@@ -18,7 +19,8 @@ export const getCategories = async ({ pageSize, page, search }: FrontendQuerySch
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -34,7 +36,8 @@ export const getCategoryById = async (id: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()
@@ -50,7 +53,13 @@ export const createCategory = async (category: TCategoryInsert) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -73,7 +82,13 @@ export const updateCategory = async ({
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    if ('error' in errorData && errorData.error.issues) {
+      throw new ValidationError('Validation failed', errorData.error)
+    }
+    if ('message' in errorData) {
+      throw new ApiError(errorData.message, res.status, errorData)
+    }
   }
 
   const data = await res.json()
@@ -89,7 +104,8 @@ export const deleteCategory = async (categoryId: string) => {
   })
 
   if (!res.ok) {
-    throw res
+    const errorData = await res.json()
+    throw new ApiError(errorData.message, res.status, errorData)
   }
 
   const data = await res.json()

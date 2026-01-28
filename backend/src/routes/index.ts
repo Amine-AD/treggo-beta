@@ -14,7 +14,7 @@ export const routes = [
   customerRoutes,
   categoryRoutes,
   productRoutes,
-  // orderRoutes,
+  orderRoutes,
 ] as const
 
 export function registerRoutes(application: AppOpenAPI) {

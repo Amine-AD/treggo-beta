@@ -14,20 +14,23 @@ import { Route as AppLayoutRouteRouteImport } from './routes/_appLayout/route'
 import { Route as AppLayoutTextChar44indexRouteImport } from './routes/_appLayout/text,index'
 import { Route as AuthLayoutLoginRouteImport } from './routes/_authLayout/login'
 import { Route as AuthLayoutForgetPasswordRouteImport } from './routes/_authLayout/forget-password'
-import { Route as AppLayoutOrdersRouteImport } from './routes/_appLayout/orders'
+import { Route as AppLayoutUnauthorizedRouteImport } from './routes/_appLayout/unauthorized'
 import { Route as AppLayoutInvoicesRouteImport } from './routes/_appLayout/invoices'
 import { Route as AppLayoutDashboardRouteImport } from './routes/_appLayout/dashboard'
 import { Route as AppLayoutStaffListIndexRouteImport } from './routes/_appLayout/staff-list.index'
 import { Route as AppLayoutProductsIndexRouteImport } from './routes/_appLayout/products.index'
+import { Route as AppLayoutOrdersIndexRouteImport } from './routes/_appLayout/orders.index'
 import { Route as AppLayoutCustomersIndexRouteImport } from './routes/_appLayout/customers.index'
 import { Route as AppLayoutCategoriesIndexRouteImport } from './routes/_appLayout/categories.index'
 import { Route as AppLayoutStaffListCreateRouteImport } from './routes/_appLayout/staff-list.create'
 import { Route as AppLayoutProductsCreateRouteImport } from './routes/_appLayout/products.create'
+import { Route as AppLayoutOrdersCreateRouteImport } from './routes/_appLayout/orders.create'
 import { Route as AppLayoutOrdersOrderIdRouteImport } from './routes/_appLayout/orders.$orderId'
 import { Route as AppLayoutCustomersCreateRouteImport } from './routes/_appLayout/customers.create'
 import { Route as AppLayoutCategoriesCreateRouteImport } from './routes/_appLayout/categories.create'
 import { Route as AppLayoutStaffListEditStaffIdRouteImport } from './routes/_appLayout/staff-list.edit.$staffId'
 import { Route as AppLayoutProductsEditProductIdRouteImport } from './routes/_appLayout/products.edit.$productId'
+import { Route as AppLayoutOrdersEditOrderIdRouteImport } from './routes/_appLayout/orders.edit.$orderId'
 import { Route as AppLayoutCustomersEditCustomerIdRouteImport } from './routes/_appLayout/customers.edit.$customerId'
 import { Route as AppLayoutCategoriesEditCategoryIdRouteImport } from './routes/_appLayout/categories.edit.$categoryId'
 
@@ -56,9 +59,9 @@ const AuthLayoutForgetPasswordRoute =
     path: '/forget-password',
     getParentRoute: () => AuthLayoutRouteRoute,
   } as any)
-const AppLayoutOrdersRoute = AppLayoutOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
+const AppLayoutUnauthorizedRoute = AppLayoutUnauthorizedRouteImport.update({
+  id: '/unauthorized',
+  path: '/unauthorized',
   getParentRoute: () => AppLayoutRouteRoute,
 } as any)
 const AppLayoutInvoicesRoute = AppLayoutInvoicesRouteImport.update({
@@ -79,6 +82,11 @@ const AppLayoutStaffListIndexRoute = AppLayoutStaffListIndexRouteImport.update({
 const AppLayoutProductsIndexRoute = AppLayoutProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
+  getParentRoute: () => AppLayoutRouteRoute,
+} as any)
+const AppLayoutOrdersIndexRoute = AppLayoutOrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
   getParentRoute: () => AppLayoutRouteRoute,
 } as any)
 const AppLayoutCustomersIndexRoute = AppLayoutCustomersIndexRouteImport.update({
@@ -103,10 +111,15 @@ const AppLayoutProductsCreateRoute = AppLayoutProductsCreateRouteImport.update({
   path: '/products/create',
   getParentRoute: () => AppLayoutRouteRoute,
 } as any)
+const AppLayoutOrdersCreateRoute = AppLayoutOrdersCreateRouteImport.update({
+  id: '/orders/create',
+  path: '/orders/create',
+  getParentRoute: () => AppLayoutRouteRoute,
+} as any)
 const AppLayoutOrdersOrderIdRoute = AppLayoutOrdersOrderIdRouteImport.update({
-  id: '/$orderId',
-  path: '/$orderId',
-  getParentRoute: () => AppLayoutOrdersRoute,
+  id: '/orders/$orderId',
+  path: '/orders/$orderId',
+  getParentRoute: () => AppLayoutRouteRoute,
 } as any)
 const AppLayoutCustomersCreateRoute =
   AppLayoutCustomersCreateRouteImport.update({
@@ -132,6 +145,12 @@ const AppLayoutProductsEditProductIdRoute =
     path: '/products/edit/$productId',
     getParentRoute: () => AppLayoutRouteRoute,
   } as any)
+const AppLayoutOrdersEditOrderIdRoute =
+  AppLayoutOrdersEditOrderIdRouteImport.update({
+    id: '/orders/edit/$orderId',
+    path: '/orders/edit/$orderId',
+    getParentRoute: () => AppLayoutRouteRoute,
+  } as any)
 const AppLayoutCustomersEditCustomerIdRoute =
   AppLayoutCustomersEditCustomerIdRouteImport.update({
     id: '/customers/edit/$customerId',
@@ -148,42 +167,48 @@ const AppLayoutCategoriesEditCategoryIdRoute =
 export interface FileRoutesByFullPath {
   '/dashboard': typeof AppLayoutDashboardRoute
   '/invoices': typeof AppLayoutInvoicesRoute
-  '/orders': typeof AppLayoutOrdersRouteWithChildren
   '/text,index': typeof AppLayoutTextChar44indexRoute
+  '/unauthorized': typeof AppLayoutUnauthorizedRoute
   '/forget-password': typeof AuthLayoutForgetPasswordRoute
   '/login': typeof AuthLayoutLoginRoute
   '/categories/create': typeof AppLayoutCategoriesCreateRoute
   '/customers/create': typeof AppLayoutCustomersCreateRoute
   '/orders/$orderId': typeof AppLayoutOrdersOrderIdRoute
+  '/orders/create': typeof AppLayoutOrdersCreateRoute
   '/products/create': typeof AppLayoutProductsCreateRoute
   '/staff-list/create': typeof AppLayoutStaffListCreateRoute
   '/categories': typeof AppLayoutCategoriesIndexRoute
   '/customers': typeof AppLayoutCustomersIndexRoute
+  '/orders': typeof AppLayoutOrdersIndexRoute
   '/products': typeof AppLayoutProductsIndexRoute
   '/staff-list': typeof AppLayoutStaffListIndexRoute
   '/categories/edit/$categoryId': typeof AppLayoutCategoriesEditCategoryIdRoute
   '/customers/edit/$customerId': typeof AppLayoutCustomersEditCustomerIdRoute
+  '/orders/edit/$orderId': typeof AppLayoutOrdersEditOrderIdRoute
   '/products/edit/$productId': typeof AppLayoutProductsEditProductIdRoute
   '/staff-list/edit/$staffId': typeof AppLayoutStaffListEditStaffIdRoute
 }
 export interface FileRoutesByTo {
   '/dashboard': typeof AppLayoutDashboardRoute
   '/invoices': typeof AppLayoutInvoicesRoute
-  '/orders': typeof AppLayoutOrdersRouteWithChildren
   '/text,index': typeof AppLayoutTextChar44indexRoute
+  '/unauthorized': typeof AppLayoutUnauthorizedRoute
   '/forget-password': typeof AuthLayoutForgetPasswordRoute
   '/login': typeof AuthLayoutLoginRoute
   '/categories/create': typeof AppLayoutCategoriesCreateRoute
   '/customers/create': typeof AppLayoutCustomersCreateRoute
   '/orders/$orderId': typeof AppLayoutOrdersOrderIdRoute
+  '/orders/create': typeof AppLayoutOrdersCreateRoute
   '/products/create': typeof AppLayoutProductsCreateRoute
   '/staff-list/create': typeof AppLayoutStaffListCreateRoute
   '/categories': typeof AppLayoutCategoriesIndexRoute
   '/customers': typeof AppLayoutCustomersIndexRoute
+  '/orders': typeof AppLayoutOrdersIndexRoute
   '/products': typeof AppLayoutProductsIndexRoute
   '/staff-list': typeof AppLayoutStaffListIndexRoute
   '/categories/edit/$categoryId': typeof AppLayoutCategoriesEditCategoryIdRoute
   '/customers/edit/$customerId': typeof AppLayoutCustomersEditCustomerIdRoute
+  '/orders/edit/$orderId': typeof AppLayoutOrdersEditOrderIdRoute
   '/products/edit/$productId': typeof AppLayoutProductsEditProductIdRoute
   '/staff-list/edit/$staffId': typeof AppLayoutStaffListEditStaffIdRoute
 }
@@ -193,21 +218,24 @@ export interface FileRoutesById {
   '/_authLayout': typeof AuthLayoutRouteRouteWithChildren
   '/_appLayout/dashboard': typeof AppLayoutDashboardRoute
   '/_appLayout/invoices': typeof AppLayoutInvoicesRoute
-  '/_appLayout/orders': typeof AppLayoutOrdersRouteWithChildren
   '/_appLayout/text,index': typeof AppLayoutTextChar44indexRoute
+  '/_appLayout/unauthorized': typeof AppLayoutUnauthorizedRoute
   '/_authLayout/forget-password': typeof AuthLayoutForgetPasswordRoute
   '/_authLayout/login': typeof AuthLayoutLoginRoute
   '/_appLayout/categories/create': typeof AppLayoutCategoriesCreateRoute
   '/_appLayout/customers/create': typeof AppLayoutCustomersCreateRoute
   '/_appLayout/orders/$orderId': typeof AppLayoutOrdersOrderIdRoute
+  '/_appLayout/orders/create': typeof AppLayoutOrdersCreateRoute
   '/_appLayout/products/create': typeof AppLayoutProductsCreateRoute
   '/_appLayout/staff-list/create': typeof AppLayoutStaffListCreateRoute
   '/_appLayout/categories/': typeof AppLayoutCategoriesIndexRoute
   '/_appLayout/customers/': typeof AppLayoutCustomersIndexRoute
+  '/_appLayout/orders/': typeof AppLayoutOrdersIndexRoute
   '/_appLayout/products/': typeof AppLayoutProductsIndexRoute
   '/_appLayout/staff-list/': typeof AppLayoutStaffListIndexRoute
   '/_appLayout/categories/edit/$categoryId': typeof AppLayoutCategoriesEditCategoryIdRoute
   '/_appLayout/customers/edit/$customerId': typeof AppLayoutCustomersEditCustomerIdRoute
+  '/_appLayout/orders/edit/$orderId': typeof AppLayoutOrdersEditOrderIdRoute
   '/_appLayout/products/edit/$productId': typeof AppLayoutProductsEditProductIdRoute
   '/_appLayout/staff-list/edit/$staffId': typeof AppLayoutStaffListEditStaffIdRoute
 }
@@ -216,42 +244,48 @@ export interface FileRouteTypes {
   fullPaths:
     | '/dashboard'
     | '/invoices'
-    | '/orders'
     | '/text,index'
+    | '/unauthorized'
     | '/forget-password'
     | '/login'
     | '/categories/create'
     | '/customers/create'
     | '/orders/$orderId'
+    | '/orders/create'
     | '/products/create'
     | '/staff-list/create'
     | '/categories'
     | '/customers'
+    | '/orders'
     | '/products'
     | '/staff-list'
     | '/categories/edit/$categoryId'
     | '/customers/edit/$customerId'
+    | '/orders/edit/$orderId'
     | '/products/edit/$productId'
     | '/staff-list/edit/$staffId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/dashboard'
     | '/invoices'
-    | '/orders'
     | '/text,index'
+    | '/unauthorized'
     | '/forget-password'
     | '/login'
     | '/categories/create'
     | '/customers/create'
     | '/orders/$orderId'
+    | '/orders/create'
     | '/products/create'
     | '/staff-list/create'
     | '/categories'
     | '/customers'
+    | '/orders'
     | '/products'
     | '/staff-list'
     | '/categories/edit/$categoryId'
     | '/customers/edit/$customerId'
+    | '/orders/edit/$orderId'
     | '/products/edit/$productId'
     | '/staff-list/edit/$staffId'
   id:
@@ -260,21 +294,24 @@ export interface FileRouteTypes {
     | '/_authLayout'
     | '/_appLayout/dashboard'
     | '/_appLayout/invoices'
-    | '/_appLayout/orders'
     | '/_appLayout/text,index'
+    | '/_appLayout/unauthorized'
     | '/_authLayout/forget-password'
     | '/_authLayout/login'
     | '/_appLayout/categories/create'
     | '/_appLayout/customers/create'
     | '/_appLayout/orders/$orderId'
+    | '/_appLayout/orders/create'
     | '/_appLayout/products/create'
     | '/_appLayout/staff-list/create'
     | '/_appLayout/categories/'
     | '/_appLayout/customers/'
+    | '/_appLayout/orders/'
     | '/_appLayout/products/'
     | '/_appLayout/staff-list/'
     | '/_appLayout/categories/edit/$categoryId'
     | '/_appLayout/customers/edit/$customerId'
+    | '/_appLayout/orders/edit/$orderId'
     | '/_appLayout/products/edit/$productId'
     | '/_appLayout/staff-list/edit/$staffId'
   fileRoutesById: FileRoutesById
@@ -321,11 +358,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLayoutForgetPasswordRouteImport
       parentRoute: typeof AuthLayoutRouteRoute
     }
-    '/_appLayout/orders': {
-      id: '/_appLayout/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof AppLayoutOrdersRouteImport
+    '/_appLayout/unauthorized': {
+      id: '/_appLayout/unauthorized'
+      path: '/unauthorized'
+      fullPath: '/unauthorized'
+      preLoaderRoute: typeof AppLayoutUnauthorizedRouteImport
       parentRoute: typeof AppLayoutRouteRoute
     }
     '/_appLayout/invoices': {
@@ -356,6 +393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLayoutProductsIndexRouteImport
       parentRoute: typeof AppLayoutRouteRoute
     }
+    '/_appLayout/orders/': {
+      id: '/_appLayout/orders/'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof AppLayoutOrdersIndexRouteImport
+      parentRoute: typeof AppLayoutRouteRoute
+    }
     '/_appLayout/customers/': {
       id: '/_appLayout/customers/'
       path: '/customers'
@@ -384,12 +428,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLayoutProductsCreateRouteImport
       parentRoute: typeof AppLayoutRouteRoute
     }
+    '/_appLayout/orders/create': {
+      id: '/_appLayout/orders/create'
+      path: '/orders/create'
+      fullPath: '/orders/create'
+      preLoaderRoute: typeof AppLayoutOrdersCreateRouteImport
+      parentRoute: typeof AppLayoutRouteRoute
+    }
     '/_appLayout/orders/$orderId': {
       id: '/_appLayout/orders/$orderId'
-      path: '/$orderId'
+      path: '/orders/$orderId'
       fullPath: '/orders/$orderId'
       preLoaderRoute: typeof AppLayoutOrdersOrderIdRouteImport
-      parentRoute: typeof AppLayoutOrdersRoute
+      parentRoute: typeof AppLayoutRouteRoute
     }
     '/_appLayout/customers/create': {
       id: '/_appLayout/customers/create'
@@ -419,6 +470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLayoutProductsEditProductIdRouteImport
       parentRoute: typeof AppLayoutRouteRoute
     }
+    '/_appLayout/orders/edit/$orderId': {
+      id: '/_appLayout/orders/edit/$orderId'
+      path: '/orders/edit/$orderId'
+      fullPath: '/orders/edit/$orderId'
+      preLoaderRoute: typeof AppLayoutOrdersEditOrderIdRouteImport
+      parentRoute: typeof AppLayoutRouteRoute
+    }
     '/_appLayout/customers/edit/$customerId': {
       id: '/_appLayout/customers/edit/$customerId'
       path: '/customers/edit/$customerId'
@@ -436,33 +494,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AppLayoutOrdersRouteChildren {
-  AppLayoutOrdersOrderIdRoute: typeof AppLayoutOrdersOrderIdRoute
-}
-
-const AppLayoutOrdersRouteChildren: AppLayoutOrdersRouteChildren = {
-  AppLayoutOrdersOrderIdRoute: AppLayoutOrdersOrderIdRoute,
-}
-
-const AppLayoutOrdersRouteWithChildren = AppLayoutOrdersRoute._addFileChildren(
-  AppLayoutOrdersRouteChildren,
-)
-
 interface AppLayoutRouteRouteChildren {
   AppLayoutDashboardRoute: typeof AppLayoutDashboardRoute
   AppLayoutInvoicesRoute: typeof AppLayoutInvoicesRoute
-  AppLayoutOrdersRoute: typeof AppLayoutOrdersRouteWithChildren
   AppLayoutTextChar44indexRoute: typeof AppLayoutTextChar44indexRoute
+  AppLayoutUnauthorizedRoute: typeof AppLayoutUnauthorizedRoute
   AppLayoutCategoriesCreateRoute: typeof AppLayoutCategoriesCreateRoute
   AppLayoutCustomersCreateRoute: typeof AppLayoutCustomersCreateRoute
+  AppLayoutOrdersOrderIdRoute: typeof AppLayoutOrdersOrderIdRoute
+  AppLayoutOrdersCreateRoute: typeof AppLayoutOrdersCreateRoute
   AppLayoutProductsCreateRoute: typeof AppLayoutProductsCreateRoute
   AppLayoutStaffListCreateRoute: typeof AppLayoutStaffListCreateRoute
   AppLayoutCategoriesIndexRoute: typeof AppLayoutCategoriesIndexRoute
   AppLayoutCustomersIndexRoute: typeof AppLayoutCustomersIndexRoute
+  AppLayoutOrdersIndexRoute: typeof AppLayoutOrdersIndexRoute
   AppLayoutProductsIndexRoute: typeof AppLayoutProductsIndexRoute
   AppLayoutStaffListIndexRoute: typeof AppLayoutStaffListIndexRoute
   AppLayoutCategoriesEditCategoryIdRoute: typeof AppLayoutCategoriesEditCategoryIdRoute
   AppLayoutCustomersEditCustomerIdRoute: typeof AppLayoutCustomersEditCustomerIdRoute
+  AppLayoutOrdersEditOrderIdRoute: typeof AppLayoutOrdersEditOrderIdRoute
   AppLayoutProductsEditProductIdRoute: typeof AppLayoutProductsEditProductIdRoute
   AppLayoutStaffListEditStaffIdRoute: typeof AppLayoutStaffListEditStaffIdRoute
 }
@@ -470,19 +520,23 @@ interface AppLayoutRouteRouteChildren {
 const AppLayoutRouteRouteChildren: AppLayoutRouteRouteChildren = {
   AppLayoutDashboardRoute: AppLayoutDashboardRoute,
   AppLayoutInvoicesRoute: AppLayoutInvoicesRoute,
-  AppLayoutOrdersRoute: AppLayoutOrdersRouteWithChildren,
   AppLayoutTextChar44indexRoute: AppLayoutTextChar44indexRoute,
+  AppLayoutUnauthorizedRoute: AppLayoutUnauthorizedRoute,
   AppLayoutCategoriesCreateRoute: AppLayoutCategoriesCreateRoute,
   AppLayoutCustomersCreateRoute: AppLayoutCustomersCreateRoute,
+  AppLayoutOrdersOrderIdRoute: AppLayoutOrdersOrderIdRoute,
+  AppLayoutOrdersCreateRoute: AppLayoutOrdersCreateRoute,
   AppLayoutProductsCreateRoute: AppLayoutProductsCreateRoute,
   AppLayoutStaffListCreateRoute: AppLayoutStaffListCreateRoute,
   AppLayoutCategoriesIndexRoute: AppLayoutCategoriesIndexRoute,
   AppLayoutCustomersIndexRoute: AppLayoutCustomersIndexRoute,
+  AppLayoutOrdersIndexRoute: AppLayoutOrdersIndexRoute,
   AppLayoutProductsIndexRoute: AppLayoutProductsIndexRoute,
   AppLayoutStaffListIndexRoute: AppLayoutStaffListIndexRoute,
   AppLayoutCategoriesEditCategoryIdRoute:
     AppLayoutCategoriesEditCategoryIdRoute,
   AppLayoutCustomersEditCustomerIdRoute: AppLayoutCustomersEditCustomerIdRoute,
+  AppLayoutOrdersEditOrderIdRoute: AppLayoutOrdersEditOrderIdRoute,
   AppLayoutProductsEditProductIdRoute: AppLayoutProductsEditProductIdRoute,
   AppLayoutStaffListEditStaffIdRoute: AppLayoutStaffListEditStaffIdRoute,
 }

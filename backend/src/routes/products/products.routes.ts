@@ -4,7 +4,7 @@ import { DESCRIPTIONS, MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
 import {
   insertProductSchemaTyped,
-  selectProductSchema,
+  selectProductWithCategorySchema,
   updateProductSchemaTyped,
 } from '@/db/schemas/product-schemas'
 import { IdParamsSchema, paginationSchema, querySchema } from '@/helper/schema-validation'
@@ -30,7 +30,7 @@ export const list = createRoute({
   responses: {
     [HttpStatusCodes.OK]: jsonContent(
       z.object({
-        data: z.array(selectProductSchema),
+        data: z.array(selectProductWithCategorySchema),
         pagination: paginationSchema,
       }),
       DESCRIPTIONS.PRODUCT.LIST_SUCCESS
@@ -64,7 +64,10 @@ export const create = createRoute({
     body: jsonContentRequired(insertProductSchemaTyped, DESCRIPTIONS.COMMON.CREATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.CREATE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(
+      selectProductWithCategorySchema,
+      DESCRIPTIONS.PRODUCT.CREATE_SUCCESS
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(insertProductSchemaTyped),
       DESCRIPTIONS.COMMON.VALIDATION_ERROR
@@ -100,7 +103,10 @@ export const getOne = createRoute({
     params: IdParamsSchema,
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.GET_ONE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(
+      selectProductWithCategorySchema,
+      DESCRIPTIONS.PRODUCT.GET_ONE_SUCCESS
+    ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
       createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
       DESCRIPTIONS.COMMON.BAD_REQUEST
@@ -137,7 +143,10 @@ export const update = createRoute({
     body: jsonContentRequired(updateProductSchemaTyped, DESCRIPTIONS.COMMON.UPDATE_BODY),
   },
   responses: {
-    [HttpStatusCodes.OK]: jsonContent(selectProductSchema, DESCRIPTIONS.PRODUCT.UPDATE_SUCCESS),
+    [HttpStatusCodes.OK]: jsonContent(
+      selectProductWithCategorySchema,
+      DESCRIPTIONS.PRODUCT.UPDATE_SUCCESS
+    ),
     [HttpStatusCodes.BAD_REQUEST]: jsonContent(
       createErrorMessageObjectSchema(MESSAGES.COMMON.BAD_REQUEST),
       DESCRIPTIONS.COMMON.BAD_REQUEST

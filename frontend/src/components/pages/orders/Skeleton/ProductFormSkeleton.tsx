@@ -1,7 +1,7 @@
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 
-export const CategoryFormSkeleton = () => {
+export const ProductFormSkeleton = () => {
   return (
     <Card className='mx-auto w-full max-w-lg'>
       <CardHeader>

@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useToggle } from '@uidotdev/usehooks'
 import { toast } from 'sonner'
 import { deleteUser } from '@/apis/users'
+import { Can } from '@/components/can'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,9 +25,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
+import { useCan } from '@/hooks/use-can'
 import { queryClient } from '@/main'
 
 export const ActionComponent = ({ staff }: { staff: TUser }) => {
+  const { can } = useCan()
+
   const navigate = useNavigate()
 
   const [on, toggle] = useToggle(false)
@@ -38,10 +42,16 @@ export const ActionComponent = ({ staff }: { staff: TUser }) => {
       toast.success(data.message || 'Staff deleted successfully')
       toggle(false)
     },
+    onError: error => {
+      console.error('Error deleting staff:', error)
+      toast.error(error.message)
+    },
   })
 
   const handleDelete = async () => {
-    await mutateAsync(staff.id.toString())
+    if (can(['delete:users', 'delete:users:own'])) {
+      await mutateAsync(staff.id.toString())
+    }
   }
 
   return (
@@ -58,25 +68,31 @@ export const ActionComponent = ({ staff }: { staff: TUser }) => {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-32'>
-          <DropdownMenuItem
-            onClick={() =>
-              navigate({
-                to: '/staff-list/edit/$staffId',
-                params: { staffId: staff.id.toString() },
-              })
-            }
-          >
-            <IconEdit className='text-current' /> Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem>
-            <IconFiles className='text-current' />
-            Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
-            <IconTrash />
-            Delete
-          </DropdownMenuItem>
+          <Can permission={['update:users', 'update:users:own']}>
+            <DropdownMenuItem
+              onClick={() =>
+                navigate({
+                  to: '/staff-list/edit/$staffId',
+                  params: { staffId: staff.id.toString() },
+                })
+              }
+            >
+              <IconEdit className='text-current' /> Edit
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['create:users']}>
+            <DropdownMenuItem>
+              <IconFiles className='text-current' />
+              Duplicate
+            </DropdownMenuItem>
+          </Can>
+          <Can permission={['delete:users', 'delete:users:own']}>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => toggle(true)} variant='destructive'>
+              <IconTrash />
+              Delete
+            </DropdownMenuItem>
+          </Can>
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={on}>

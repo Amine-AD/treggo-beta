@@ -199,6 +199,13 @@ export const updateProductSchema = createUpdateSchema(products, {
 
 export type TProduct = z.infer<typeof selectProductSchema>
 
+export const selectProductWithCategorySchema = selectProductSchema.extend({
+  categoryName: z.string().openapi({ example: 'Category Name' }),
+})
+
+// Update your type
+export type TProductWithCategory = z.infer<typeof selectProductWithCategorySchema>
+
 export const insertProductSchemaTyped = insertProductSchema.extend({
   status: z.enum(PRODUCT_STATUS_LIST),
 })

@@ -1,9 +1,10 @@
-import { and, asc, count, eq, inArray, like, type SQL, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, like, type SQL, sql } from 'drizzle-orm'
 import * as HttpStatusCodes from '@/constants/http-status-codes'
 import { MESSAGES } from '@/constants/messages-descriptions'
 import { PERMISSIONS } from '@/constants/permissions'
 import db from '@/db'
 import { customers, orderItems, orders, products } from '@/db/schema'
+import { orderWithItemsAndCustomerSchema } from '@/db/schemas/order-schemas'
 import { hasPermission } from '@/helper/has-permission'
 import { parseUniqueField } from '@/lib/error-parse-unique-field'
 import type { AppRouteHandler, SqliteError } from '@/lib/types'
@@ -20,7 +21,7 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
   try {
     const user = c.get('user')
 
-    const { limit, offset, search } = c.req.valid('query')
+    const { pageSize, page, search } = c.req.valid('query')
 
     const canViewAll = hasPermission(user.permissions, PERMISSIONS.ORDERS.VIEW)
     const canViewOwn = hasPermission(user.permissions, PERMISSIONS.ORDERS.VIEW_OWN)
@@ -47,15 +48,20 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
     }
 
     // Single query using relational queries
-    const ordersWithItems = await db.query.orders.findMany({
+    const ordersWithItemsAndCustomer = await db.query.orders.findMany({
       where: conditions.length > 0 ? and(...conditions) : undefined,
       with: {
         orderItems: true,
+        customer: true,
       },
-      orderBy: asc(orders.createdAt),
-      limit,
-      offset: (offset - 1) * limit,
+      orderBy: desc(orders.createdAt),
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
     })
+
+    const validatedOrders = ordersWithItemsAndCustomer.map((order) =>
+      orderWithItemsAndCustomerSchema.parse(order)
+    )
 
     // Get total count for pagination metadata
     const totalResult = await db
@@ -64,174 +70,24 @@ export const list: AppRouteHandler<ListRoute> = async (c) => {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
 
     const total = Number(totalResult[0]?.count ?? 0)
-    const totalPages = Math.ceil(total / limit)
+    const totalPages = Math.ceil(total / pageSize)
 
     return c.json(
       {
-        data: ordersWithItems,
+        data: validatedOrders,
         pagination: {
-          page: offset,
-          pageSize: limit,
+          page,
+          pageSize,
           total,
           totalPages,
-          hasNextPage: offset < totalPages,
-          hasPreviousPage: offset > 1,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
         },
       },
       HttpStatusCodes.OK
     )
   } catch (error) {
     console.error('Unexpected error during fetching orders:', error)
-    return c.json(
-      {
-        message: MESSAGES.COMMON.SERVER_ERROR,
-        success: false,
-      },
-      HttpStatusCodes.INTERNAL_SERVER_ERROR
-    )
-  }
-}
-
-export const create: AppRouteHandler<CreateRoute> = async (c) => {
-  try {
-    const user = c.get('user')
-
-    if (!hasPermission(user.permissions, PERMISSIONS.ORDERS.CREATE)) {
-      return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
-    }
-
-    const { orderItems: items, ...order } = c.req.valid('json')
-
-    // Check for duplicate products in the same order
-    const productIds = items.map((item) => item.productId)
-    const uniqueProductIds = [...new Set(productIds)]
-
-    if (productIds.length !== uniqueProductIds.length) {
-      return c.json(
-        {
-          message: 'Duplicate products are not allowed in the same order',
-          success: false,
-        },
-        HttpStatusCodes.BAD_REQUEST
-      )
-    }
-
-    // Check if customer id exists
-    const customer = await db.query.customers.findFirst({
-      where: eq(customers.id, order.customerId),
-    })
-
-    if (!customer) {
-      return c.json(
-        {
-          message: MESSAGES.CUSTOMER.NOT_FOUND,
-          success: false,
-        },
-        HttpStatusCodes.BAD_REQUEST
-      )
-    }
-
-    // Validate all products exist BEFORE starting transaction
-    const productsIds = items.map((item) => item.productId)
-
-    const existingProducts = await db.query.products.findMany({
-      where: inArray(products.id, productsIds),
-    })
-
-    // Check for missing products
-    const missingProductIds = uniqueProductIds.filter(
-      (id) => !existingProducts.some((product) => product.id === id)
-    )
-
-    if (missingProductIds.length > 0) {
-      return c.json(
-        {
-          message: `${MESSAGES.PRODUCT.NOT_FOUND}: ${missingProductIds.join(', ')}`,
-          success: false,
-        },
-        HttpStatusCodes.BAD_REQUEST
-      )
-    }
-
-    // Stock validation
-    const stockValidation = items.map((item) => {
-      const product = existingProducts.find((p) => p.id === item.productId)
-      return {
-        productId: item.productId,
-        requestedQty: item.quantity,
-        availableQty: product?.quantityInStock || 0,
-        isValid: (product?.quantityInStock || 0) >= item.quantity,
-      }
-    })
-
-    const insufficientStock = stockValidation.filter((v) => !v.isValid)
-    if (insufficientStock.length > 0) {
-      return c.json(
-        {
-          message: 'Insufficient stock for some products',
-          details: insufficientStock.map((s) => ({
-            productId: s.productId,
-            requested: s.requestedQty,
-            available: s.availableQty,
-          })),
-          success: false,
-        },
-        HttpStatusCodes.BAD_REQUEST
-      )
-    }
-
-    // Create order and order items
-    const result = await db.transaction(async (tx) => {
-      const [insertedOrder] = await tx
-        .insert(orders)
-        .values({ ...order, createdBy: user.id })
-        .returning()
-
-      const orderItemsToInsert = items.map((item) => ({
-        orderId: insertedOrder.id,
-        productId: item.productId,
-        quantity: item.quantity,
-      }))
-
-      const insertedOrderItems = await tx.insert(orderItems).values(orderItemsToInsert).returning()
-
-      await Promise.all(
-        items.map((item) =>
-          tx
-            .update(products)
-            .set({
-              quantityInStock: sql`${products.quantityInStock} - ${item.quantity}`,
-            })
-            .where(eq(products.id, item.productId))
-        )
-      )
-
-      return { ...insertedOrder, orderItems: insertedOrderItems }
-    })
-
-    return c.json(result, HttpStatusCodes.OK)
-  } catch (error) {
-    console.error('Unexpected error during creating order:', error)
-    const sqliteError = error as SqliteError
-    if (
-      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
-    ) {
-      const field = parseUniqueField(sqliteError)
-      return c.json(
-        {
-          message: `${field ?? 'field'} already exists`,
-          success: false,
-        },
-        HttpStatusCodes.CONFLICT
-      )
-    }
     return c.json(
       {
         message: MESSAGES.COMMON.SERVER_ERROR,
@@ -271,6 +127,7 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       where: and(...conditions),
       with: {
         orderItems: true,
+        customer: true,
       },
     })
 
@@ -284,7 +141,9 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
       )
     }
 
-    return c.json({ ...order, items: order.orderItems }, HttpStatusCodes.OK)
+    const validatedOrder = orderWithItemsAndCustomerSchema.parse(order)
+
+    return c.json(validatedOrder, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during fetching order:', error)
     return c.json(
@@ -297,145 +156,285 @@ export const getOne: AppRouteHandler<GetOneRoute> = async (c) => {
   }
 }
 
-export const update: AppRouteHandler<UpdateRoute> = async (c) => {
+export const create: AppRouteHandler<CreateRoute> = async (c) => {
   try {
     const user = c.get('user')
 
-    const { id } = c.req.valid('param')
-
-    const { orderItems: items, ...order } = c.req.valid('json')
-
-    const canUpdateAll = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE)
-    const canUpdateOwn = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE_OWN)
-
-    if (!(canUpdateAll || canUpdateOwn)) {
-      return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
+    // 1. Permission Check
+    if (!hasPermission(user.permissions, PERMISSIONS.ORDERS.CREATE)) {
+      return c.json({ message: MESSAGES.AUTH.FORBIDDEN, success: false }, HttpStatusCodes.FORBIDDEN)
     }
 
-    const existingOrder = await db.query.orders.findFirst({
-      where: eq(orders.id, id),
-      with: {
-        orderItems: true,
+    const { orderItems: rawItems, ...orderData } = c.req.valid('json')
+
+    // 2. Merge Duplicate Products (Business logic: sum quantities instead of erroring)
+    const mergedItemsMap = rawItems.reduce(
+      (acc, item) => {
+        if (acc[item.productId]) {
+          acc[item.productId].quantity += item.quantity
+        } else {
+          acc[item.productId] = { ...item }
+        }
+        return acc
       },
+      {} as Record<string, (typeof rawItems)[0]>
+    )
+
+    const items = Object.values(mergedItemsMap)
+    const productIds = items.map((item) => item.productId)
+
+    // 3. Customer Validation
+    const customer = await db.query.customers.findFirst({
+      where: eq(customers.id, orderData.customerId),
     })
 
-    if (!existingOrder) {
+    if (!customer) {
       return c.json(
-        {
-          message: MESSAGES.ORDER.NOT_FOUND,
-          success: false,
-        },
-        HttpStatusCodes.NOT_FOUND
-      )
-    }
-
-    if (!canUpdateAll && canUpdateOwn && existingOrder.createdBy !== user.id) {
-      return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
-    }
-
-    // Business rule: Prevent updates to delivered/canceled orders
-    if (existingOrder.state === 'delivered' || existingOrder.state === 'canceled') {
-      return c.json(
-        {
-          message: `Cannot modify orders that are ${existingOrder.state}`,
-          success: false,
-        },
+        { message: MESSAGES.CUSTOMER.NOT_FOUND, success: false },
         HttpStatusCodes.BAD_REQUEST
       )
     }
 
-    // Validate customer exists if customerId is being updated
-    if (order.customerId && order.customerId !== existingOrder.customerId) {
+    // 4. Product Existence & Initial Stock Check
+    const existingProducts = await db.query.products.findMany({
+      where: inArray(products.id, productIds),
+    })
+
+    if (existingProducts.length !== productIds.length) {
+      const foundIds = existingProducts.map((p) => p.id)
+      const missingIds = productIds.filter((id) => !foundIds.includes(id))
+      return c.json(
+        { message: `${MESSAGES.PRODUCT.NOT_FOUND}: ${missingIds.join(', ')}`, success: false },
+        HttpStatusCodes.BAD_REQUEST
+      )
+    }
+
+    // 5. Pre-Transaction Stock Validation (UX check)
+    const insufficientStock = items
+      .map((item) => {
+        const product = existingProducts.find((p) => p.id === item.productId)
+        return {
+          productId: item.productId,
+          requestedQty: item.quantity,
+          availableQty: product?.quantityInStock || 0,
+        }
+      })
+      .filter((s) => s.requestedQty > s.availableQty)
+
+    if (insufficientStock.length > 0) {
+      return c.json(
+        { message: 'Insufficient stock', details: insufficientStock, success: false },
+        HttpStatusCodes.BAD_REQUEST
+      )
+    }
+
+    // 6. Transaction: Atomic Updates
+    const result = await db.transaction(async (tx) => {
+      // A. Insert Order
+      const [insertedOrder] = await tx
+        .insert(orders)
+        .values({ ...orderData, createdBy: user.id })
+        .returning()
+
+      const orderWithCustomer = await tx.query.orders.findFirst({
+        where: eq(orders.id, insertedOrder.id),
+        with: {
+          customer: true,
+        },
+      })
+
+      if (!orderWithCustomer) {
+        return c.json(
+          {
+            message: MESSAGES.COMMON.SERVER_ERROR,
+            success: false,
+          },
+          HttpStatusCodes.INTERNAL_SERVER_ERROR
+        )
+      }
+
+      // B. Prepare Order Items
+      const orderItemsToInsert = items.map((item) => ({
+        orderId: orderWithCustomer.id,
+        productId: item.productId,
+        quantity: item.quantity,
+      }))
+
+      const insertedOrderItems = await tx.insert(orderItems).values(orderItemsToInsert).returning()
+
+      // C. Atomic Stock Decrement
+      // We loop and update with a gte (Greater Than or Equal) check
+      // This prevents race conditions if another order is placed at the exact same millisecond
+      const updateResults = await Promise.all(
+        items.map((item) =>
+          tx
+            .update(products)
+            .set({
+              quantityInStock: sql`${products.quantityInStock} - ${item.quantity}`,
+            })
+            .where(
+              and(
+                eq(products.id, item.productId),
+                gte(products.quantityInStock, item.quantity) // The "Atomic Shield"
+              )
+            )
+        )
+      )
+
+      // If any row was not updated, it means stock dropped below requested amount during the transaction
+      for (let i = 0; i < updateResults.length; i++) {
+        if (updateResults[i].rowsAffected === 0) {
+          tx.rollback()
+          throw new Error(`INSUFFICIENT_STOCK_FOR_${items[i].productId}`)
+        }
+      }
+
+      return { ...orderWithCustomer, orderItems: insertedOrderItems }
+    })
+
+    const validatedOrder = orderWithItemsAndCustomerSchema.parse(result)
+
+    return c.json(validatedOrder, HttpStatusCodes.OK)
+  } catch (error) {
+    console.error('Order Creation Error:', error)
+
+    // Handle the specific error thrown during transaction rollback
+    if (error instanceof Error && error.message.startsWith('INSUFFICIENT_STOCK_FOR_')) {
+      return c.json(
+        {
+          message:
+            'The available stock changed while you were creating the order. Please refresh and check quantities.',
+          success: false,
+        },
+        HttpStatusCodes.CONFLICT
+      )
+    }
+
+    const sqliteError = error as SqliteError
+    if (
+      sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    ) {
+      return c.json(
+        { message: 'An order with this reference number already exists.', success: false },
+        HttpStatusCodes.CONFLICT
+      )
+    }
+
+    return c.json(
+      { message: MESSAGES.COMMON.SERVER_ERROR, success: false },
+      HttpStatusCodes.INTERNAL_SERVER_ERROR
+    )
+  }
+}
+
+export const update: AppRouteHandler<UpdateRoute> = async (c) => {
+  try {
+    const user = c.get('user')
+    const { id } = c.req.valid('param')
+    const { orderItems: rawItems, ...orderData } = c.req.valid('json')
+
+    // 1. Permission & Existence Check
+    const existingOrder = await db.query.orders.findFirst({
+      where: eq(orders.id, id),
+      with: { orderItems: true, customer: true },
+    })
+
+    if (!existingOrder) {
+      return c.json(
+        { message: MESSAGES.ORDER.NOT_FOUND, success: false },
+        HttpStatusCodes.NOT_FOUND
+      )
+    }
+
+    // 2. Customer Validation
+    if (orderData?.customerId) {
       const customer = await db.query.customers.findFirst({
-        where: eq(customers.id, order.customerId),
+        where: eq(customers.id, orderData.customerId),
       })
 
       if (!customer) {
         return c.json(
-          {
-            message: MESSAGES.CUSTOMER.NOT_FOUND,
-            success: false,
-          },
+          { message: MESSAGES.CUSTOMER.NOT_FOUND, success: false },
           HttpStatusCodes.BAD_REQUEST
         )
       }
     }
 
-    // Validate products if orderItems are being updated
-    if (items !== undefined && items.length > 0) {
-      // Check for duplicate products
-      const productIds = items.map((item) => item.productId)
-      const uniqueProductIds = [...new Set(productIds)]
+    // 2.1. Product Existence & Initial Stock Check
+    const productIds = rawItems?.map((item) => item.productId) || []
+    const existingProducts = await db.query.products.findMany({
+      where: inArray(products.id, productIds),
+    })
 
-      if (productIds.length !== uniqueProductIds.length) {
-        return c.json(
-          {
-            message:
-              'Duplicate products are not allowed. Please consolidate quantities for the same product.',
-            success: false,
-          },
-          HttpStatusCodes.BAD_REQUEST
-        )
-      }
-
-      // Validate all products exist
-      const existingProducts = await db.query.products.findMany({
-        where: inArray(products.id, uniqueProductIds),
-      })
-
-      const missingProductIds = uniqueProductIds.filter(
-        (productId) => !existingProducts.some((product) => product.id === productId)
+    if (productIds.length > 0 && existingProducts.length !== productIds.length) {
+      console.info('Product IDs to validate:', existingProducts)
+      const foundIds = existingProducts.map((p) => p.id)
+      const missingIds = productIds.filter((productId) => !foundIds.includes(productId))
+      return c.json(
+        { message: `${MESSAGES.PRODUCT.NOT_FOUND}: ${missingIds.join(', ')}`, success: false },
+        HttpStatusCodes.BAD_REQUEST
       )
+    }
 
-      if (missingProductIds.length > 0) {
-        return c.json(
-          {
-            message: MESSAGES.PRODUCT.NOT_FOUND,
-            success: false,
-          },
-          HttpStatusCodes.BAD_REQUEST
-        )
-      }
+    const canUpdateAll = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE)
+    const canUpdateOwn = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE_OWN)
 
-      //Stock validation for new/updated items
+    if (!(canUpdateAll || (canUpdateOwn && existingOrder.createdBy === user.id))) {
+      return c.json({ message: MESSAGES.AUTH.FORBIDDEN, success: false }, HttpStatusCodes.FORBIDDEN)
+    }
+
+    // 3. Business Rule: Status Lockdown
+    if (['delivered', 'canceled'].includes(existingOrder.status)) {
+      return c.json(
+        { message: `Cannot modify ${existingOrder.status} orders`, success: false },
+        HttpStatusCodes.BAD_REQUEST
+      )
+    }
+
+    // 4. Merge Duplicate Product IDs in the Input
+    const items = rawItems?.reduce(
+      (acc, item) => {
+        if (acc[item.productId]) {
+          acc[item.productId].quantity += item.quantity
+        } else {
+          acc[item.productId] = { ...item }
+        }
+        return acc
+      },
+      {} as Record<string, (typeof rawItems)[0]>
+    )
+    const finalItems = items ? Object.values(items) : undefined
+
+    // 4.5 Pre-Transaction Stock Validation (UX Check)
+    if (finalItems?.length) {
       const currentItemsMap = new Map(
         existingOrder.orderItems.map((item) => [item.productId, item.quantity])
       )
+      const insufficientStock = finalItems
+        .map((item) => {
+          const currentQty = currentItemsMap.get(item.productId) || 0
+          const qtyDifference = item.quantity - currentQty
+          const product = existingProducts.find((p) => p.id === item.productId)
 
-      const stockValidation = items.map((item) => {
-        const currentQty = currentItemsMap.get(item.productId) || 0
-        const qtyDifference = item.quantity - currentQty
-        const product = existingProducts.find((p) => p.id === item.productId)
-
-        return {
-          productId: item.productId,
-          qtyDifference,
-          availableStock: product?.quantityInStock || 0,
-          isValid: qtyDifference <= 0 || (product?.quantityInStock || 0) >= qtyDifference,
-        }
-      })
-
-      const insufficientStock = stockValidation.filter((v) => !v.isValid)
+          return {
+            productId: item.productId,
+            name: product?.name, // Including the name makes the error much better
+            qtyDifference,
+            availableStock: product?.quantityInStock || 0,
+            // It's invalid only if we need MORE than what is on the shelf
+            isValid: qtyDifference <= 0 || (product?.quantityInStock || 0) >= qtyDifference,
+          }
+        })
+        .filter((v) => !v.isValid)
 
       if (insufficientStock.length > 0) {
         return c.json(
           {
             message: 'Insufficient stock for some products',
             details: insufficientStock.map((s) => ({
-              productId: s.productId,
-              additionalQtyNeeded: s.qtyDifference,
+              product: s.name || s.productId,
+              additionalNeeded: s.qtyDifference,
               available: s.availableStock,
             })),
             success: false,
@@ -445,120 +444,112 @@ export const update: AppRouteHandler<UpdateRoute> = async (c) => {
       }
     }
 
+    // 5. Transaction Logic
     const result = await db.transaction(async (tx) => {
-      let updatedOrder = existingOrder
+      let updatedOrder = { ...existingOrder }
 
-      // Update order fields if provided
-      if (Object.keys(order).length > 0) {
+      // A. Update Order Header
+      if (Object.keys(orderData).length > 0) {
         const [orderUpdated] = await tx
           .update(orders)
-          .set({ ...order, createdBy: user.id })
+          .set(orderData)
           .where(eq(orders.id, id))
           .returning()
-
         updatedOrder = { ...updatedOrder, ...orderUpdated }
       }
 
-      // Handle order items update if provided
-      if (items !== undefined) {
-        // Delete existing order items
-        await tx.delete(orderItems).where(eq(orderItems.orderId, id))
-
-        // Insert new order items
-        const orderItemsToInsert = items.map((item) => ({
-          orderId: updatedOrder.id,
-          productId: item.productId,
-          quantity: item.quantity,
-        }))
-
-        const updatedOrderItems = await tx.insert(orderItems).values(orderItemsToInsert).returning()
-
-        // Create maps for easier lookup
+      // B. Handle Items & Stock
+      if (finalItems !== undefined) {
         const currentItemsMap = new Map(
-          existingOrder.orderItems.map((item) => [item.productId, item.quantity])
+          existingOrder.orderItems.map((i) => [i.productId, i.quantity])
         )
+        const newItemsMap = new Map(finalItems.map((i) => [i.productId, i.quantity]))
+        const allProductIds = new Set([...currentItemsMap.keys(), ...newItemsMap.keys()])
 
-        const newItemsMap = new Map(items.map((item) => [item.productId, item.quantity]))
-
-        // Get all products that are affected (current + new)
-        const allAffectedProductIds = new Set([...currentItemsMap.keys(), ...newItemsMap.keys()])
-
-        // Calculate stock changes for all affected products
-        // const stockUpdates = []
-
-        // for (const productId of allAffectedProductIds) {
-        //   const currentQty = currentItemsMap.get(productId) || 0
-        //   const newQty = newItemsMap.get(productId) || 0
-        //   const qtyDifference = newQty - currentQty
-
-        //   if (qtyDifference !== 0) {
-        //     // The stock should DECREASE when order quantity INCREASES
-        //     // So we subtract the difference (which could be negative)
-        //     const stockUpdate = tx
-        //       .update(products)
-        //       .set({
-        //         quantityInStock: sql`${products.quantityInStock} - (${qtyDifference})`,
-        //       })
-        //       .where(eq(products.id, productId))
-
-        //     stockUpdates.push(stockUpdate)
-        //   }
-        // }
-
-        // if (stockUpdates.length > 0) {
-        //   await Promise.all(stockUpdates)
-        // }
-
-        await Promise.all(
-          Array.from(allAffectedProductIds).flatMap((productId) => {
-            const currentQty = currentItemsMap.get(productId) ?? 0
+        // Update each affected product's stock concurrently
+        const updateResults = await Promise.all(
+          Array.from(allProductIds).map(async (productId) => {
+            const oldQty = currentItemsMap.get(productId) ?? 0
             const newQty = newItemsMap.get(productId) ?? 0
-            const qtyDifference = newQty - currentQty
+            const diff = newQty - oldQty
 
-            if (qtyDifference === 0) {
-              return []
+            if (diff === 0) {
+              return { rowsAffected: 1, productId }
             }
 
-            return [
-              tx
-                .update(products)
-                .set({
-                  quantityInStock: sql`${products.quantityInStock} - (${qtyDifference})`,
-                })
-                .where(eq(products.id, productId)),
-            ]
+            // If diff > 0, we are taking MORE stock (need to check availability)
+            // If diff < 0, we are returning stock (always valid)
+            const res = await tx
+              .update(products)
+              .set({ quantityInStock: sql`${products.quantityInStock} - ${diff}` })
+              .where(
+                and(
+                  eq(products.id, productId),
+                  diff > 0 ? gte(products.quantityInStock, diff) : undefined
+                )
+              )
+
+            return { rowsAffected: res.rowsAffected, productId } // Attach ID here
           })
         )
 
-        updatedOrder.orderItems = updatedOrderItems
+        for (const res of updateResults) {
+          if (res.rowsAffected === 0) {
+            tx.rollback()
+            // Use res.productId directly!
+            throw new Error(`STOCK_INSUFFICIENT_OR_PRODUCT_MISSING_${res.productId}`)
+          }
+        }
+
+        // C. Sync Order Items Table (Delete and Re-insert is the cleanest way)
+        await tx.delete(orderItems).where(eq(orderItems.orderId, id))
+        const insertedItems = await tx
+          .insert(orderItems)
+          .values(finalItems.map((i) => ({ orderId: id, ...i })))
+          .returning()
+
+        updatedOrder.orderItems = insertedItems
       }
 
-      // If items not provided, return with existing items
       return updatedOrder
     })
 
-    return c.json(result, HttpStatusCodes.OK)
+    const validatedOrder = orderWithItemsAndCustomerSchema.parse(result)
+
+    return c.json(validatedOrder, HttpStatusCodes.OK)
   } catch (error) {
-    console.error('Unexpected error during updating order:', error)
+    console.error('Update Order Error:', error)
+    if (error instanceof Error && error.message.startsWith('STOCK_INSUFFICIENT')) {
+      const productId = error.message.split('_').pop()
+
+      return c.json(
+        {
+          message: `Update failed: One or more products (ID: ${productId}) no longer have enough stock to fulfill this change.`,
+          success: false,
+        },
+        HttpStatusCodes.CONFLICT
+      )
+    }
+
     const sqliteError = error as SqliteError
     if (
       sqliteError?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
       sqliteError?.cause?.code === 'SQLITE_CONSTRAINT_UNIQUE'
     ) {
       const field = parseUniqueField(sqliteError)
+      const friendlyField = field === 'orderNumber' ? 'Order Number' : (field ?? 'Entry')
+
       return c.json(
         {
-          message: `${field ?? 'field'} already exists`,
+          message: `The ${friendlyField} you entered is already assigned to another order.`,
           success: false,
         },
         HttpStatusCodes.CONFLICT
       )
     }
+
     return c.json(
-      {
-        message: MESSAGES.COMMON.SERVER_ERROR,
-        success: false,
-      },
+      { message: MESSAGES.COMMON.SERVER_ERROR, success: false },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
   }
@@ -570,11 +561,11 @@ export const updateState: AppRouteHandler<UpdateStateRoute> = async (c) => {
 
     const { id } = c.req.valid('param')
 
-    const { state } = c.req.valid('json')
+    const { status } = c.req.valid('json')
 
-    const canUpdateState = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE_STATE)
+    const canUpdateStatus = hasPermission(user.permissions, PERMISSIONS.ORDERS.UPDATE_STATE)
 
-    if (!canUpdateState) {
+    if (!canUpdateStatus) {
       return c.json(
         {
           message: MESSAGES.AUTH.FORBIDDEN,
@@ -584,11 +575,9 @@ export const updateState: AppRouteHandler<UpdateStateRoute> = async (c) => {
       )
     }
 
-    const existingOrder = await db.query.orders.findFirst({
+    const [existingOrder] = await db.query.orders.findMany({
       where: eq(orders.id, id),
-      with: {
-        orderItems: true,
-      },
+      with: { orderItems: true, customer: true },
     })
 
     if (!existingOrder) {
@@ -603,11 +592,16 @@ export const updateState: AppRouteHandler<UpdateStateRoute> = async (c) => {
 
     const [updatedOrder] = await db
       .update(orders)
-      .set({ state, deliveredAt: state === 'delivered' ? new Date() : null })
+      .set({ status, deliveredAt: status === 'delivered' ? new Date() : null })
       .where(eq(orders.id, id))
       .returning()
 
-    return c.json(updatedOrder, HttpStatusCodes.OK)
+    const validatedOrder = orderWithItemsAndCustomerSchema.parse({
+      ...updatedOrder,
+      ...existingOrder,
+    })
+
+    return c.json(validatedOrder, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during updating order:', error)
     return c.json(
@@ -623,110 +617,70 @@ export const updateState: AppRouteHandler<UpdateStateRoute> = async (c) => {
 export const remove: AppRouteHandler<RemoveRoute> = async (c) => {
   try {
     const user = c.get('user')
-
     const { id } = c.req.valid('param')
 
+    // 1. Permission Check
     const canDeleteAll = hasPermission(user.permissions, PERMISSIONS.ORDERS.DELETE)
     const canDeleteOwn = hasPermission(user.permissions, PERMISSIONS.ORDERS.DELETE_OWN)
 
     if (!(canDeleteAll || canDeleteOwn)) {
-      return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
-      )
+      return c.json({ message: MESSAGES.AUTH.FORBIDDEN, success: false }, HttpStatusCodes.FORBIDDEN)
     }
 
+    // 2. Fetch with Items
     const existingOrder = await db.query.orders.findFirst({
       where: eq(orders.id, id),
-      with: {
-        orderItems: true,
-      },
+      with: { orderItems: true },
     })
 
     if (!existingOrder) {
       return c.json(
-        {
-          message: MESSAGES.ORDER.NOT_FOUND,
-          success: false,
-        },
+        { message: MESSAGES.ORDER.NOT_FOUND, success: false },
         HttpStatusCodes.NOT_FOUND
       )
     }
 
+    // 3. Ownership Check
     if (!canDeleteAll && canDeleteOwn && existingOrder.createdBy !== user.id) {
+      return c.json({ message: MESSAGES.AUTH.FORBIDDEN, success: false }, HttpStatusCodes.FORBIDDEN)
+    }
+
+    // 4. Business Rule: Protect fulfilled orders
+    // Usually, you don't delete delivered orders for accounting reasons
+    if (existingOrder.status === 'delivered') {
       return c.json(
-        {
-          message: MESSAGES.AUTH.FORBIDDEN,
-          success: false,
-        },
-        HttpStatusCodes.FORBIDDEN
+        { message: 'Cannot delete delivered orders', success: false },
+        HttpStatusCodes.BAD_REQUEST
       )
     }
 
-    // if (existingOrder.state === 'delivered') {
-    //   return c.json(
-    //     {
-    //       message: 'Cannot delete delivered orders',
-    //       success: false,
-    //     },
-    //     HttpStatusCodes.BAD_REQUEST
-    //   )
-    // }
-
     await db.transaction(async (tx) => {
-      // Delete the order (this should cascade delete orderItems if you have CASCADE setup)
-      await tx.delete(orders).where(eq(orders.id, id))
-
-      // Restore stock for all order items
-      if (existingOrder.orderItems && existingOrder.orderItems.length > 0) {
-        // const stockUpdates: Promise<any>[] = []
-
-        // for (const item of existingOrder.orderItems) {
-        //   // Add back the quantity to product stock
-        //   const stockUpdate = tx
-        //     .update(products)
-        //     .set({
-        //       quantityInStock: sql`${products.quantityInStock} + ${item.quantity}`,
-        //     })
-        //     .where(eq(products.id, item.productId))
-
-        //   stockUpdates.push(stockUpdate)
-        // }
-
-        // if (stockUpdates.length > 0) {
-        //   await Promise.all(stockUpdates)
-        // }
-
+      // 5. Restore stock ONLY if the order was active (pending/processing)
+      // If the state was 'canceled', stock was likely already returned during cancellation.
+      if (existingOrder.status !== 'canceled' && existingOrder.orderItems?.length > 0) {
         await Promise.all(
-          existingOrder.orderItems.map(async (item) => {
-            await tx
+          existingOrder.orderItems.map((item) =>
+            tx
               .update(products)
               .set({
                 quantityInStock: sql`${products.quantityInStock} + ${item.quantity}`,
               })
               .where(eq(products.id, item.productId))
-          })
+          )
         )
       }
+
+      // 6. Delete the order
+      // Note: If you have ON DELETE CASCADE in your DB schema,
+      // the orderItems will be deleted automatically.
+      await tx.delete(orders).where(eq(orders.id, id))
     })
 
-    return c.json(
-      {
-        message: MESSAGES.ORDER.DELETE_SUCCESS,
-        success: true,
-      },
-      HttpStatusCodes.OK
-    )
+    return c.json({ message: MESSAGES.ORDER.DELETE_SUCCESS, success: true }, HttpStatusCodes.OK)
   } catch (error) {
     console.error('Unexpected error during removing order:', error)
     return c.json(
-      {
-        message: MESSAGES.COMMON.SERVER_ERROR,
-        success: false,
-      },
+      { message: MESSAGES.COMMON.SERVER_ERROR, success: false },
       HttpStatusCodes.INTERNAL_SERVER_ERROR
     )
   }

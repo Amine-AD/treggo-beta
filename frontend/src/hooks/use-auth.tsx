@@ -5,7 +5,7 @@ export function useAuth() {
   const { data: user, isLoading, isError } = useQuery(userQueryOptions())
 
   return {
-    user: user ?? null,
+    user: user || null,
     isLoading,
     isAuthenticated: !!user,
     isError,

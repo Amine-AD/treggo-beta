@@ -3,6 +3,7 @@ import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { getProductById } from '@/apis/products'
 import { ProductForm } from '@/components/pages/products/forms/ProductForm'
 import { ProductFormSkeleton } from '@/components/pages/products/Skeleton/ProductFormSkeleton'
+import { guardRoute } from '@/lib/guard-route'
 
 const ProductHeader = () => (
   <div>
@@ -22,6 +23,7 @@ export const productQueryOptions = (productId: string) =>
 
 export const Route = createFileRoute('/_appLayout/products/edit/$productId')({
   component: RouteComponent,
+  beforeLoad: guardRoute(['update:products', 'update:products:own']),
   loader: async ({ context: { queryClient }, params: { productId } }) => {
     const productData = await queryClient.ensureQueryData(productQueryOptions(productId))
     return { product: productData }

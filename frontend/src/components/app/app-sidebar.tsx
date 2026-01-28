@@ -20,78 +20,89 @@ import {
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { useCan } from '@/hooks/use-can'
 import { NavSystem } from './nav-system'
 
-const data = {
-  operations: [
-    {
-      title: 'Dashboard',
-      url: '/dashboard',
-      icon: IconLayoutDashboard,
-    },
-    {
-      title: 'Orders',
-      url: '/orders',
-      icon: IconPackage,
-    },
-    // {
-    //   title: 'Inventories',
-    //   url: '/inventories',
-    //   icon: BoxesIcon,
-    // },
-    {
-      title: 'Products',
-      url: '/products',
-      icon: IconShirt,
-    },
-    // {
-    //   title: 'Invoices',
-    //   url: '/invoices',
-    //   icon: FileTextIcon,
-    // },
-  ],
-  management: [
-    // {
-    //   title: 'Warehouses',
-    //   url: '/warehouses',
-    //   icon: WarehouseIcon,
-    // },
-    {
-      title: 'Categories',
-      url: '/categories',
-      icon: IconTriangleSquareCircle,
-    },
-    {
-      title: 'Customers',
-      url: '/customers',
-      icon: IconUsers,
-    },
-    {
-      title: 'Staff',
-      url: '/staff-list',
-      icon: IconUser,
-    },
-  ],
-  system: [
-    {
-      title: 'Notifications',
-      url: '/notifications',
-      icon: IconBell,
-    },
-    // {
-    //   title: 'Profile',
-    //   url: '/profile',
-    //   icon: UserRoundIcon,
-    // },
-    {
-      title: 'Settings',
-      url: '/settings',
-      icon: IconSettings,
-    },
-  ],
-}
-
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const { can } = useCan()
+
+  const data = {
+    operations: [
+      {
+        title: 'Dashboard',
+        url: '/dashboard',
+        icon: IconLayoutDashboard,
+        hasAccsess: can('view:dashboard'),
+      },
+      {
+        title: 'Orders',
+        url: '/orders',
+        icon: IconPackage,
+        hasAccsess: can(['view:orders', 'view:orders:own']),
+      },
+      // {
+      //   title: 'Inventories',
+      //   url: '/inventories',
+      //   icon: BoxesIcon,
+      // },
+      {
+        title: 'Products',
+        url: '/products',
+        icon: IconShirt,
+        hasAccsess: can(['view:products', 'view:products:own']),
+      },
+      // {
+      //   title: 'Invoices',
+      //   url: '/invoices',
+      //   icon: FileTextIcon,
+      // },
+    ],
+    management: [
+      // {
+      //   title: 'Warehouses',
+      //   url: '/warehouses',
+      //   icon: WarehouseIcon,
+      // },
+      {
+        title: 'Categories',
+        url: '/categories',
+        icon: IconTriangleSquareCircle,
+        hasAccsess: can(['view:categories', 'view:categories:own']),
+      },
+      {
+        title: 'Customers',
+        url: '/customers',
+        icon: IconUsers,
+        hasAccsess: can(['view:customers', 'view:customers:own']),
+      },
+      {
+        title: 'Staff',
+        url: '/staff-list',
+        icon: IconUser,
+        hasAccsess: can(['view:users', 'view:users:own']),
+      },
+    ],
+    system: [
+      {
+        title: 'Notifications',
+        url: '/notifications',
+        icon: IconBell,
+        hasAccsess: true,
+      },
+      // {
+      //   title: 'Profile',
+      //   url: '/profile',
+      //   icon: UserRoundIcon,
+      // },
+      {
+        title: 'Settings',
+        url: '/settings',
+        icon: IconSettings,
+        hasAccsess: true,
+      },
+    ],
+  }
+
   return (
     <Sidebar collapsible='icon' {...props}>
       <SidebarHeader>

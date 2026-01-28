@@ -5,7 +5,7 @@ import { useDebounce } from '@uidotdev/usehooks'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Route } from '@/routes/_appLayout/categories.index'
+import { Route } from '@/routes/_appLayout/orders.index'
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>
@@ -57,7 +57,7 @@ export function DataTableToolbar<TData>({ table }: DataTableToolbarProps<TData>)
           <Input
             className='w-[250px] pl-9 placeholder:text-muted-foreground'
             onChange={event => setSearchValue(event.target.value)}
-            placeholder='Search by category name'
+            placeholder='Search by order number'
             value={searchValue}
           />
         </div>

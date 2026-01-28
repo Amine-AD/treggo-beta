@@ -1,4 +1,4 @@
-import { type TProduct } from '@backend/src/db/schemas/product-schemas'
+import { type TProductWithCategory } from '@backend/src/db/schemas/product-schemas'
 import { type TPagination } from '@backend/src/helper/shared-types'
 import { useNavigate } from '@tanstack/react-router'
 import {
@@ -34,7 +34,7 @@ export function ProductsTable({
   pagination,
   isLoading,
 }: {
-  data: TProduct[]
+  data: TProductWithCategory[]
   pagination: TPagination
   isLoading: boolean
 }) {
